@@ -98,6 +98,9 @@ export const INITIAL_STATE: GameState = {
     gameInfos: ['FPBL 25th', 'G265', '8/3'],
     broadcastMarginX: 20,
     broadcastMarginY: 20,
+    broadcastShowBatterAbCard: false,
+    broadcastShowBatterStatsCard: false,
+    broadcastShowPitcherStatsCard: false,
     originalBaseballMode: false,
   },
   playByPlay: [],
@@ -124,6 +127,7 @@ export const sanitizeGameState = (loadedState: any, fallbackState: GameState = I
       bench: Array.isArray(teamData.bench) ? teamData.bench : defaultTeam.bench,
       currentBatterIndex: typeof teamData.currentBatterIndex === 'number' ? teamData.currentBatterIndex : 0,
       pitcher: teamData.pitcher && typeof teamData.pitcher === 'object' ? {
+        ...teamData.pitcher,
         id: teamData.pitcher.id || defaultTeam.pitcher.id,
         name: teamData.pitcher.name || defaultTeam.pitcher.name,
         number: teamData.pitcher.number ?? defaultTeam.pitcher.number,

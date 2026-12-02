@@ -23,12 +23,17 @@ import {
 import {CSS} from '@dnd-kit/utilities';
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
 
+import { computeBatterDisplayStats, computePitcherDisplayStats } from '../utils/playerStats';
+
+export type ObsCardType = 'broadcast' | 'lineup' | 'rhe' | 'default' | 'batter-ab' | 'batter-stats' | 'pitcher-stats';
+
 interface ScoreboardDisplayProps {
   state: GameState;
   dispatch: React.Dispatch<ActionType>;
   language?: 'en' | 'zh' | 'ja';
   isVerticalFullscreen?: boolean;
   isObsMode?: boolean;
+  obsCard?: ObsCardType | null;
 }
 
 export const formatAtBatChinese = (rawAb: string, lang: 'en' | 'zh' | 'ja' = 'zh'): { label: string; style: string; rbi?: number } => {
@@ -635,7 +640,7 @@ const LineupColumn = ({
     );
 };
 
-export const ScoreboardDisplay = forwardRef<HTMLDivElement, ScoreboardDisplayProps>(({ state, dispatch, language = 'zh', isVerticalFullscreen = false, isObsMode = false }, ref) => {
+export const ScoreboardDisplay = forwardRef<HTMLDivElement, ScoreboardDisplayProps>(({ state, dispatch, language = 'zh', isVerticalFullscreen = false, isObsMode = false, obsCard = null }, ref) => {
   const [showInningControls, setShowInningControls] = useState(false);
   const [showScoreControlsHome, setShowScoreControlsHome] = useState(false);
   const [showScoreControlsAway, setShowScoreControlsAway] = useState(false);
@@ -3251,9 +3256,425 @@ export const ScoreboardDisplay = forwardRef<HTMLDivElement, ScoreboardDisplayPro
           )}
         </AnimatePresence>
         </div>
+
+        {/* Independent Broadcast Extra Graphic Cards (Batter At-Bats, Batter Stats, Pitcher Stats) */}
+        {renderFloatingBroadcastCard({
+          visible: Boolean(state.meta.broadcastShowBatterAbCard),
+          cardId: 'batter-ab',
+          x: state.meta.broadcastBatterAbX ?? 1280,
+          y: state.meta.broadcastBatterAbY ?? 20,
+          scale: state.meta.broadcastBatterAbScale ?? 1,
+          xField: 'broadcastBatterAbX',
+          yField: 'broadcastBatterAbY',
+          scaleField: 'broadcastBatterAbScale',
+          content: renderBroadcastBatterAbCard(),
+        })}
+
+        {renderFloatingBroadcastCard({
+          visible: Boolean(state.meta.broadcastShowBatterStatsCard),
+          cardId: 'batter-stats',
+          x: state.meta.broadcastBatterStatsX ?? 650,
+          y: state.meta.broadcastBatterStatsY ?? 20,
+          scale: state.meta.broadcastBatterStatsScale ?? 1,
+          xField: 'broadcastBatterStatsX',
+          yField: 'broadcastBatterStatsY',
+          scaleField: 'broadcastBatterStatsScale',
+          content: renderBroadcastBatterStatsCard(),
+        })}
+
+        {renderFloatingBroadcastCard({
+          visible: Boolean(state.meta.broadcastShowPitcherStatsCard),
+          cardId: 'pitcher-stats',
+          x: state.meta.broadcastPitcherStatsX ?? 1460,
+          y: state.meta.broadcastPitcherStatsY ?? 200,
+          scale: state.meta.broadcastPitcherStatsScale ?? 1,
+          xField: 'broadcastPitcherStatsX',
+          yField: 'broadcastPitcherStatsY',
+          scaleField: 'broadcastPitcherStatsScale',
+          content: renderBroadcastPitcherStatsCard(),
+        })}
       </div>
     );
   };
+
+  function renderCardLogoBlock(team: Team, sizePx: number = 54) {
+    return (
+      <div
+        className="relative flex items-center justify-center w-full h-full overflow-hidden border-r border-white/20"
+        style={{ backgroundColor: team.color }}
+      >
+        <div className="absolute inset-0 bg-black/25 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-white/15 via-transparent to-black/30 pointer-events-none" />
+        <div className="relative z-10 flex items-center justify-center w-full h-full p-2">
+          {team.logoUrl ? (
+            <img
+              src={team.logoUrl}
+              alt={`${team.name} Logo`}
+              style={{ maxWidth: `${sizePx + 18}px`, maxHeight: `${sizePx}px` }}
+              className="object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)]"
+            />
+          ) : (
+            <div
+              className="w-12 h-12 rounded-full border-2 border-white/40 flex items-center justify-center font-black text-white text-xl uppercase shadow-md"
+              style={{ backgroundColor: team.color }}
+            >
+              {team.name.slice(0, 3)}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  function renderSkewedJerseyBadge(teamColor: string, position: string, numberStr: string) {
+    return (
+      <div className="flex flex-col items-center justify-center shrink-0">
+        <span className="text-[13px] font-black tracking-wider text-slate-200 leading-none mb-1 uppercase">
+          {position || 'DH'}
+        </span>
+        <div
+          className="-skew-x-12 px-2.5 py-0.5 border border-white/40 shadow-md flex items-center justify-center min-w-[50px]"
+          style={{ backgroundColor: teamColor }}
+        >
+          <span className="skew-x-12 font-mono font-black text-sm text-white leading-none tracking-tight">
+            #{numberStr || '--'}
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  function renderBroadcastBatterAbCard() {
+    const battingTeam = state.isTop ? state.awayTeam : state.homeTeam;
+    const batter = battingTeam.lineup[battingTeam.currentBatterIndex] || {
+      id: 'fallback-batter',
+      name: '---',
+      number: '00',
+      stat: '.000',
+      position: 'DH',
+      atBats: [],
+    };
+    const recentAtBats = (batter.atBats || []).slice(-4);
+
+    return (
+      <div
+        className="w-[600px] bg-gradient-to-br from-slate-950/92 via-slate-900/95 to-slate-950/92 backdrop-blur-xl border border-white/25 text-white shadow-2xl shadow-black/70 overflow-hidden select-none"
+        style={{ fontFamily: 'inherit' }}
+      >
+        {/* Top Header Row (Ratio 2 : 8 width, 2 height) */}
+        <div className="grid grid-cols-[2fr_8fr] h-[76px] border-b border-white/20">
+          {renderCardLogoBlock(battingTeam, 52)}
+          <div className="px-5 flex items-center justify-between gap-3 min-w-0 bg-gradient-to-r from-slate-900/90 via-slate-900/80 to-slate-800/80">
+            <div className="flex-1 min-w-0 overflow-hidden flex items-center">
+              <AutoCondenseText
+                className="text-[30px] font-black tracking-wide text-white leading-none whitespace-nowrap"
+                align="left"
+              >
+                {`${battingTeam.currentBatterIndex + 1}. ${batter.name || '---'}`}
+              </AutoCondenseText>
+            </div>
+            {renderSkewedJerseyBadge(battingTeam.color, batter.position || 'DH', batter.number || '--')}
+          </div>
+        </div>
+
+        {/* Bottom At-Bats Row (Ratio 2 height, 4 equal columns reusing Lineup formatAtBatChinese style) */}
+        <div className="grid grid-cols-4 h-[76px] divide-x divide-white/15 bg-slate-950/90">
+          {[0, 1, 2, 3].map((slotIdx) => {
+            const rawAb = recentAtBats[slotIdx];
+            if (!rawAb) {
+              if (slotIdx === 0 && recentAtBats.length === 0) {
+                return (
+                  <div key={slotIdx} className="flex items-center justify-center px-2">
+                    <span className="text-sm font-mono font-bold text-slate-400">
+                      {language === 'zh' ? '首打席' : language === 'ja' ? '初打席' : '1st AB'}
+                    </span>
+                  </div>
+                );
+              }
+              return (
+                <div key={slotIdx} className="flex items-center justify-center px-2">
+                  <span className="text-base font-mono text-slate-600 font-bold">—</span>
+                </div>
+              );
+            }
+            const item = formatAtBatChinese(rawAb, language);
+            return (
+              <div key={slotIdx} className="flex items-center justify-center px-2">
+                <div className="relative inline-flex items-center shrink-0">
+                  <span
+                    className={`text-lg px-3 py-1 rounded border ${item.style} shadow-sm font-bold tracking-tight shrink-0 min-h-[34px] flex items-center justify-center leading-none whitespace-nowrap`}
+                  >
+                    {item.label}
+                  </span>
+                  {item.rbi !== undefined && item.rbi > 0 && (
+                    <span
+                      className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-[3px] bg-red-600 text-white font-mono font-black text-[11px] leading-none flex items-center justify-center shadow border border-red-300 z-10 select-none pointer-events-none"
+                      title={`RBI: ${item.rbi}`}
+                    >
+                      {item.rbi}
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  function renderBroadcastBatterStatsCard() {
+    const battingTeam = state.isTop ? state.awayTeam : state.homeTeam;
+    const batter = battingTeam.lineup[battingTeam.currentBatterIndex] || {
+      id: 'fallback-batter',
+      name: '---',
+      number: '00',
+      stat: '.000',
+      position: 'DH',
+      atBats: [],
+    };
+    const stats = computeBatterDisplayStats(batter);
+    const columns = [
+      { label: 'AVG', value: stats.avg },
+      { label: 'AB', value: String(stats.ab) },
+      { label: 'H', value: String(stats.h) },
+      { label: 'HR', value: String(stats.hr) },
+      { label: 'RBI', value: String(stats.rbi) },
+      { label: 'OPS', value: stats.ops },
+    ];
+
+    return (
+      <div
+        className="w-[600px] bg-gradient-to-br from-slate-950/92 via-slate-900/95 to-slate-950/92 backdrop-blur-xl border border-white/25 text-white shadow-2xl shadow-black/70 overflow-hidden select-none"
+        style={{ fontFamily: 'inherit' }}
+      >
+        {/* Top Header Row (Ratio 2 : 8 width, 2 height) */}
+        <div className="grid grid-cols-[2fr_8fr] h-[76px] border-b border-white/20">
+          {renderCardLogoBlock(battingTeam, 52)}
+          <div className="px-5 flex items-center justify-between gap-3 min-w-0 bg-gradient-to-r from-slate-900/90 via-slate-900/80 to-slate-800/80">
+            <div className="flex-1 min-w-0 overflow-hidden flex items-center">
+              <AutoCondenseText
+                className="text-[30px] font-black tracking-wide text-white leading-none whitespace-nowrap"
+                align="left"
+              >
+                {`${battingTeam.currentBatterIndex + 1}. ${batter.name || '---'}`}
+              </AutoCondenseText>
+            </div>
+            {renderSkewedJerseyBadge(battingTeam.color, batter.position || 'DH', batter.number || '--')}
+          </div>
+        </div>
+
+        {/* Bottom Stats Row (Ratio 2 height, 6 stat columns) */}
+        <div className="grid grid-cols-6 h-[76px] divide-x divide-white/15 bg-slate-950/90">
+          {columns.map((col) => (
+            <div key={col.label} className="flex flex-col items-center justify-center px-1.5 min-w-0">
+              <span className="text-[12px] font-bold tracking-wider text-slate-400 leading-none mb-1.5">
+                {col.label}
+              </span>
+              <span className="text-[22px] font-black font-mono tabular-nums text-white leading-none whitespace-nowrap">
+                {col.value}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  function renderBroadcastPitcherStatsCard() {
+    const pitchingTeam = state.isTop ? state.homeTeam : state.awayTeam;
+    const pitcher = pitchingTeam.pitcher || {
+      id: 'fallback-pitcher',
+      name: '---',
+      number: '00',
+      stat: '0',
+      position: 'P',
+    };
+    const pStats = computePitcherDisplayStats(pitcher);
+
+    return (
+      <div
+        className="w-[420px] bg-gradient-to-br from-slate-950/92 via-slate-900/95 to-slate-950/92 backdrop-blur-xl border border-white/25 text-white shadow-2xl shadow-black/70 overflow-hidden select-none"
+        style={{ fontFamily: 'inherit' }}
+      >
+        {/* Top Header Row (Ratio 2 : 5 width, 2 height -> 80px) */}
+        <div className="grid grid-cols-[2fr_5fr] h-[80px] border-b border-white/20">
+          {renderCardLogoBlock(pitchingTeam, 54)}
+          <div className="px-4 flex items-center justify-between gap-2 min-w-0 bg-gradient-to-r from-slate-900/90 via-slate-900/80 to-slate-800/80">
+            <div className="flex-1 min-w-0 overflow-hidden flex items-center">
+              <AutoCondenseText
+                className="text-[26px] font-black tracking-wide text-white leading-none whitespace-nowrap"
+                align="left"
+              >
+                {pitcher.name || '---'}
+              </AutoCondenseText>
+            </div>
+            {renderSkewedJerseyBadge(pitchingTeam.color, pitcher.position || 'P', pitcher.number || '--')}
+          </div>
+        </div>
+
+        {/* Bottom 6-Row Stats Table (Ratio 2 : 5 width, 7 height -> 280px) */}
+        <div className="grid grid-rows-6 h-[280px] divide-y divide-white/15 bg-slate-950/92">
+          {/* G (GS) */}
+          <div className="grid grid-cols-[2fr_5fr]">
+            <div className="border-r border-white/20 bg-slate-900/70 flex items-center justify-center font-bold text-[19px] tracking-wide text-slate-200">
+              <span>G<span className="text-[13px] text-slate-400 font-semibold ml-0.5">(GS)</span></span>
+            </div>
+            <div className="flex items-center justify-center font-mono font-black tabular-nums text-[22px] text-white px-3">
+              <span>{pStats.games}<span className="text-[15px] text-slate-300 font-bold ml-1">({pStats.gamesStarted})</span></span>
+            </div>
+          </div>
+
+          {/* IP */}
+          <div className="grid grid-cols-[2fr_5fr]">
+            <div className="border-r border-white/20 bg-slate-900/70 flex items-center justify-center font-bold text-[19px] tracking-wider text-slate-200">
+              IP
+            </div>
+            <div className="flex items-center justify-center font-mono font-black tabular-nums text-[22px] text-white px-3">
+              {pStats.ip}
+            </div>
+          </div>
+
+          {/* W-L */}
+          <div className="grid grid-cols-[2fr_5fr]">
+            <div className="border-r border-white/20 bg-slate-900/70 flex items-center justify-center font-bold text-[19px] tracking-wider text-slate-200">
+              W-L
+            </div>
+            <div className="flex items-center justify-center font-mono font-black tabular-nums text-[22px] text-white px-3">
+              {`${pStats.wins}W-${pStats.losses}L`}
+            </div>
+          </div>
+
+          {/* ERA */}
+          <div className="grid grid-cols-[2fr_5fr]">
+            <div className="border-r border-white/20 bg-slate-900/70 flex items-center justify-center font-bold text-[19px] tracking-wider text-slate-200">
+              ERA
+            </div>
+            <div className="flex items-center justify-center font-mono font-black tabular-nums text-[22px] text-white px-3">
+              {pStats.era}
+            </div>
+          </div>
+
+          {/* WHIP */}
+          <div className="grid grid-cols-[2fr_5fr]">
+            <div className="border-r border-white/20 bg-slate-900/70 flex items-center justify-center font-bold text-[19px] tracking-wider text-slate-200">
+              WHIP
+            </div>
+            <div className="flex items-center justify-center font-mono font-black tabular-nums text-[22px] text-white px-3">
+              {pStats.whip}
+            </div>
+          </div>
+
+          {/* SO */}
+          <div className="grid grid-cols-[2fr_5fr]">
+            <div className="border-r border-white/20 bg-slate-900/70 flex items-center justify-center font-bold text-[19px] tracking-wider text-slate-200">
+              SO
+            </div>
+            <div className="flex items-center justify-center font-mono font-black tabular-nums text-[22px] text-white px-3">
+              {pStats.so}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  function renderFloatingBroadcastCard(opts: {
+    visible: boolean;
+    cardId: string;
+    x: number;
+    y: number;
+    scale: number;
+    xField: keyof GameState['meta'];
+    yField: keyof GameState['meta'];
+    scaleField: keyof GameState['meta'];
+    content: React.ReactNode;
+  }) {
+    const safeX = Math.max(0, Math.min(1920 - 150, opts.x));
+    const safeY = Math.max(0, Math.min(1080 - 100, opts.y));
+    const safeCardScale = Math.max(0.3, Math.min(2.5, opts.scale));
+
+    const handleCardDragStart = (e: React.MouseEvent | React.TouchEvent) => {
+      if (!state.isAdjustmentMode) return;
+      e.preventDefault();
+      e.stopPropagation();
+      window.getSelection()?.removeAllRanges();
+      document.body.style.userSelect = 'none';
+      document.body.style.webkitUserSelect = 'none';
+
+      const startX = 'touches' in e ? e.touches[0].clientX : e.clientX;
+      const startY = 'touches' in e ? e.touches[0].clientY : e.clientY;
+      const targetEl = e.currentTarget as HTMLElement;
+      const containerEl = targetEl.closest('.broadcast-container') || targetEl.parentElement;
+      const containerRect = containerEl?.getBoundingClientRect();
+      const containerScale = containerRect && containerRect.width > 0 && containerEl?.clientWidth
+        ? (containerRect.width / containerEl.clientWidth)
+        : 1;
+
+      const onMove = (moveEvent: MouseEvent | TouchEvent) => {
+        const moveClientX = 'touches' in moveEvent ? moveEvent.touches[0].clientX : moveEvent.clientX;
+        const moveClientY = 'touches' in moveEvent ? moveEvent.touches[0].clientY : moveEvent.clientY;
+        const deltaX = (moveClientX - startX) / containerScale;
+        const deltaY = (moveClientY - startY) / containerScale;
+        dispatch({ type: 'UPDATE_META', field: opts.xField, value: Math.max(0, Math.min(1920 - 150, Math.round(safeX + deltaX))) });
+        dispatch({ type: 'UPDATE_META', field: opts.yField, value: Math.max(0, Math.min(1080 - 100, Math.round(safeY - deltaY))) });
+      };
+
+      const onUp = () => {
+        document.body.style.userSelect = '';
+        document.body.style.webkitUserSelect = '';
+        window.removeEventListener('mousemove', onMove);
+        window.removeEventListener('mouseup', onUp);
+        window.removeEventListener('touchmove', onMove);
+        window.removeEventListener('touchend', onUp);
+      };
+
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+      window.addEventListener('touchmove', onMove, { passive: false });
+      window.addEventListener('touchend', onUp);
+    };
+
+    const handleCardWheel = (e: React.WheelEvent) => {
+      if (!state.isAdjustmentMode) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const delta = e.deltaY > 0 ? -0.05 : 0.05;
+      const newScale = Math.max(0.3, Math.min(2.5, Number((safeCardScale + delta).toFixed(2))));
+      dispatch({ type: 'UPDATE_META', field: opts.scaleField, value: newScale });
+    };
+
+    return (
+      <div
+        className="absolute origin-bottom-left select-none pointer-events-auto"
+        style={{
+          left: `${safeX}px`,
+          bottom: `${safeY}px`,
+          transform: `scale(${safeCardScale})`,
+          transformOrigin: 'bottom left',
+          zIndex: 35,
+        }}
+        onMouseDown={handleCardDragStart}
+        onTouchStart={handleCardDragStart}
+        onWheel={handleCardWheel}
+      >
+        <AnimatePresence mode="wait">
+          {opts.visible && (
+            <motion.div
+              key={`${opts.cardId}-${state.meta.broadcastAnimKey ?? 0}`}
+              initial={{ opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 24 }}
+              transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] as const }}
+              className={state.isAdjustmentMode && !isObsMode ? 'cursor-move ring-4 ring-cyan-400 ring-offset-4 ring-offset-transparent' : ''}
+            >
+              {opts.content}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    );
+  }
 
   const activeAnimation = state.animation;
   const currentTeamForAnim = state.isTop ? state.awayTeam : state.homeTeam;
@@ -3266,15 +3687,35 @@ export const ScoreboardDisplay = forwardRef<HTMLDivElement, ScoreboardDisplayPro
   const animPlayerName = activeAnimation?.playerName || defaultPlayerNameForAnim;
   const animTeamColor = activeAnimation?.teamColor || currentTeamForAnim.color || '#3b82f6';
 
+  const isDedicatedStatsObsCard = isObsMode && (obsCard === 'batter-ab' || obsCard === 'batter-stats' || obsCard === 'pitcher-stats');
+
   return (
     <div ref={ref} className="w-full h-full relative">
-        {state.displayMode === 'lineup' ? renderLineupView() : 
+        {isDedicatedStatsObsCard ? (
+          <div className="w-full h-full flex items-end justify-center pb-12 pointer-events-none select-none overflow-hidden">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={`obs-card-${obsCard}-${state.meta.broadcastAnimKey ?? 0}`}
+                initial={{ opacity: 0, y: 28 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 28 }}
+                transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] as const }}
+              >
+                {obsCard === 'batter-ab'
+                  ? renderBroadcastBatterAbCard()
+                  : obsCard === 'batter-stats'
+                  ? renderBroadcastBatterStatsCard()
+                  : renderBroadcastPitcherStatsCard()}
+              </motion.div>
+            </AnimatePresence>
+          </div>
+        ) : state.displayMode === 'lineup' ? renderLineupView() : 
          state.displayMode === 'rhe' ? renderRHEView() : 
          state.displayMode === 'broadcast' ? renderBroadcastView() :
          renderDefaultView()}
         
         {/* Home Run Animation Overlay (Full Screen for non-broadcast) */}
-        {state.displayMode !== 'broadcast' && state.animation && (
+        {!isDedicatedStatsObsCard && state.displayMode !== 'broadcast' && state.animation && (
           <div 
             className="absolute inset-0 z-[100] flex items-center justify-center pointer-events-none overflow-hidden bg-black/70 backdrop-blur-md"
             style={{ animation: state.animation.isLocked ? 'none' : state.animation.isExiting ? 'fadeOut 0.5s ease-in-out forwards' : 'fadeOut 0.5s ease-in-out 4.5s forwards' }}

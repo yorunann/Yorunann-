@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Copy, Check, ExternalLink, Tv, Sparkles, Sliders, Info, Eye, EyeOff, Play, Layers, Users, Table, LayoutTemplate, Link2 } from 'lucide-react';
+import { X, Copy, Check, ExternalLink, Tv, Sparkles, Sliders, Info, Eye, EyeOff, Play, Layers, Users, Table, LayoutTemplate, Link2, Activity, ClipboardList, BarChart2 } from 'lucide-react';
 import { GameState, ActionType } from '../types';
 import { encodeMatchData } from '../utils/matchCodec';
 
@@ -13,7 +13,7 @@ interface ObsOverlayModalProps {
   dispatch?: (action: ActionType) => void;
 }
 
-type CardKey = 'broadcast' | 'lineup' | 'rhe' | 'default' | 'sync';
+type CardKey = 'broadcast' | 'batter-ab' | 'batter-stats' | 'pitcher-stats' | 'lineup' | 'rhe' | 'default' | 'sync';
 
 interface GraphicCardDef {
   key: CardKey;
@@ -47,6 +47,54 @@ const GRAPHIC_CARDS: GraphicCardDef[] = [
     badgeJa: '推奨・試合常時',
     badgeColor: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
     icon: Tv,
+    recommendedSize: '1920 × 1080',
+  },
+  {
+    key: 'batter-ab',
+    cardParam: 'batter-ab',
+    titleZh: '打者打席字卡 (Batter At-Bats)',
+    titleEn: 'Batter At-Bats Card',
+    titleJa: '打者打席カード',
+    descZh: '顯示當前打者隊徽、棒次姓名、守位背號與最近 4 個打席結果（含打點標記，套用打線模式樣式）。',
+    descEn: 'Displays current batter info and latest 4 at-bat results with RBI badges.',
+    descJa: '現在の打者情報と直近4打席の結果・打点バッジを表示します。',
+    badgeZh: '打者近況卡',
+    badgeEn: 'Batter ABs',
+    badgeJa: '直近4打席',
+    badgeColor: 'bg-cyan-500/20 text-cyan-400 border-cyan-500/30',
+    icon: ClipboardList,
+    recommendedSize: '1920 × 1080',
+  },
+  {
+    key: 'batter-stats',
+    cardParam: 'batter-stats',
+    titleZh: '打者數據字卡 (Batter Stats)',
+    titleEn: 'Batter Stats Card',
+    titleJa: '打者成績カード',
+    descZh: '顯示當前打者 AVG、AB、H、HR、RBI、OPS 六項打擊數據，可在紀錄表內自訂調整。',
+    descEn: 'Shows AVG, AB, H, HR, RBI, OPS for the current batter (editable in Game Record).',
+    descJa: '打者のAVG・AB・H・HR・RBI・OPSを表示（記録表で編集可能）。',
+    badgeZh: '打擊數據卡',
+    badgeEn: 'Batter Stats',
+    badgeJa: '打撃成績',
+    badgeColor: 'bg-blue-500/20 text-blue-400 border-blue-500/30',
+    icon: BarChart2,
+    recommendedSize: '1920 × 1080',
+  },
+  {
+    key: 'pitcher-stats',
+    cardParam: 'pitcher-stats',
+    titleZh: '投手數據字卡 (Pitcher Stats)',
+    titleEn: 'Pitcher Stats Card',
+    titleJa: '投手成績カード',
+    descZh: '顯示當前投手 G(GS)、IP、W-L、ERA、WHIP、SO 六項投球數據，可在紀錄表內自訂調整。',
+    descEn: 'Shows G(GS), IP, W-L, ERA, WHIP, SO for the current pitcher (editable in Game Record).',
+    descJa: '投手のG(GS)・IP・W-L・ERA・WHIP・SOを表示（記録表で編集可能）。',
+    badgeZh: '投手數據卡',
+    badgeEn: 'Pitcher Stats',
+    badgeJa: '投手成績',
+    badgeColor: 'bg-teal-500/20 text-teal-400 border-teal-500/30',
+    icon: Activity,
     recommendedSize: '1920 × 1080',
   },
   {
@@ -265,7 +313,7 @@ export const ObsOverlayModal: React.FC<ObsOverlayModalProps> = ({
                   OBS Multi-Card
                 </span>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-                  v3.6.3
+                  v3.6.4
                 </span>
               </div>
               <p className="text-xs text-slate-400 mt-0.5 line-clamp-1">{t.subtitle}</p>
@@ -567,6 +615,46 @@ export const ObsOverlayModal: React.FC<ObsOverlayModalProps> = ({
                     );
                   })}
                 </div>
+                <div className="mt-2 pt-2 border-t border-indigo-500/20">
+                  <div className="text-[11px] font-bold text-slate-300 mb-1.5">
+                    {language === 'zh' ? '轉播模式額外字卡開關：' : 'Broadcast Mode Extra Graphic Cards:'}
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <button
+                      onClick={() => dispatch({ type: 'UPDATE_META', field: 'broadcastShowBatterAbCard', value: !state.meta.broadcastShowBatterAbCard })}
+                      className={`px-2 py-1.5 rounded-lg text-xs font-bold transition-all border cursor-pointer flex items-center justify-center gap-1 ${
+                        state.meta.broadcastShowBatterAbCard
+                          ? 'bg-cyan-600 text-white border-cyan-400 shadow-md'
+                          : 'bg-slate-900/60 hover:bg-slate-800 text-slate-300 border-slate-700'
+                      }`}
+                    >
+                      {state.meta.broadcastShowBatterAbCard ? <Eye size={12} /> : <EyeOff size={12} />}
+                      <span>{language === 'zh' ? '打者打席' : 'Batter AB'}</span>
+                    </button>
+                    <button
+                      onClick={() => dispatch({ type: 'UPDATE_META', field: 'broadcastShowBatterStatsCard', value: !state.meta.broadcastShowBatterStatsCard })}
+                      className={`px-2 py-1.5 rounded-lg text-xs font-bold transition-all border cursor-pointer flex items-center justify-center gap-1 ${
+                        state.meta.broadcastShowBatterStatsCard
+                          ? 'bg-blue-600 text-white border-blue-400 shadow-md'
+                          : 'bg-slate-900/60 hover:bg-slate-800 text-slate-300 border-slate-700'
+                      }`}
+                    >
+                      {state.meta.broadcastShowBatterStatsCard ? <Eye size={12} /> : <EyeOff size={12} />}
+                      <span>{language === 'zh' ? '打者數據' : 'Batter Stats'}</span>
+                    </button>
+                    <button
+                      onClick={() => dispatch({ type: 'UPDATE_META', field: 'broadcastShowPitcherStatsCard', value: !state.meta.broadcastShowPitcherStatsCard })}
+                      className={`px-2 py-1.5 rounded-lg text-xs font-bold transition-all border cursor-pointer flex items-center justify-center gap-1 ${
+                        state.meta.broadcastShowPitcherStatsCard
+                          ? 'bg-emerald-600 text-white border-emerald-400 shadow-md'
+                          : 'bg-slate-900/60 hover:bg-slate-800 text-slate-300 border-slate-700'
+                      }`}
+                    >
+                      {state.meta.broadcastShowPitcherStatsCard ? <Eye size={12} /> : <EyeOff size={12} />}
+                      <span>{language === 'zh' ? '投手數據' : 'Pitcher Stats'}</span>
+                    </button>
+                  </div>
+                </div>
               </div>
             )}
           </div>
@@ -607,7 +695,7 @@ export const ObsOverlayModal: React.FC<ObsOverlayModalProps> = ({
         {/* Footer */}
         <div className="p-4 border-t border-slate-800 bg-slate-950/80 flex items-center justify-between shrink-0">
           <div className="text-[11px] text-slate-500">
-            OBS Studio 28+ / Streamlabs Desktop Compatible • v3.6.3
+            OBS Studio 28+ / Streamlabs Desktop Compatible • v3.6.4
           </div>
           <button
             onClick={onClose}

@@ -9,6 +9,7 @@ import * as XLSX from 'xlsx';
 import { GameState, Team, Player, SavedGameRecord, PlateAppearanceRecord } from '../types';
 import { getPitcherCount } from '../reducer';
 import { formatRunnerMovement } from './RunnerResolutionModal';
+import { computeBatterDisplayStats } from '../utils/playerStats';
 
 interface GameRecordModalProps {
   isOpen: boolean;
@@ -242,77 +243,7 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
   };
 
   // Compute player batting stats
-  const getPlayerBattingStats = (p: Player) => {
-    const atBats = p.atBats || [];
-    let hits = p.hits ?? 0;
-    let walks = p.walks ?? 0;
-    let strikeouts = p.strikeouts ?? 0;
-    let runs = p.runs ?? 0;
-    let rbi = p.rbi ?? 0;
-
-    const isWalk = (ab: string) => 
-      ab.includes('四壞') || ab.includes('四球') || ab.includes('觸身') || ab.includes('敬遠') || 
-      ab.includes('保送') || ab.includes('BB') || ab.includes('HBP') || ab.includes('IBB');
-
-    const isHit = (ab: string) => 
-      ab.includes('安') || ab.includes('全壘打') || ab.includes('場內全') || 
-      ab.includes('HR') || ab.includes('1B') || ab.includes('2B') || ab.includes('3B');
-
-    const isSO = (ab: string) => 
-      ab.includes('三振') || ab.includes('K') || ab.includes('SO') || ab.includes('ꓘ') || ab.includes('不死');
-
-    const isNonAb = (ab: string) => 
-      isWalk(ab) ||
-      ab.includes('犧') || ab.includes('SAC') || ab.includes('SF') || 
-      ab.includes('妨礙打擊') || ab.includes('CI') || ab.includes('代打') || ab.includes('代跑') || 
-      ab.includes('未登場') || ab === '-';
-
-    // If explicit stats not provided, calculate from atBats history
-    if (p.hits === undefined && atBats.length > 0) {
-      hits = atBats.filter(isHit).length;
-      walks = atBats.filter(isWalk).length;
-      strikeouts = atBats.filter(isSO).length;
-    }
-
-    if (rbi === 0 && atBats.length > 0) {
-      let calcRbi = 0;
-      atBats.forEach(ab => {
-        const m = ab.match(/[\(（]\s*(\d+)\s*[\)）]/);
-        if (m) {
-          calcRbi += parseInt(m[1], 10);
-        } else if (ab.includes('全壘打') || ab.includes('HR')) {
-          calcRbi += 1;
-        }
-      });
-      if (calcRbi > 0) rbi = calcRbi;
-    }
-
-    if (runs === 0 && atBats.length > 0) {
-      let calcRuns = 0;
-      atBats.forEach(ab => {
-        if (ab.includes('全壘打') || ab.includes('HR')) {
-          calcRuns += 1;
-        }
-      });
-      if (calcRuns > 0) runs = calcRuns;
-    }
-
-    const nonAb = atBats.filter(isNonAb).length;
-    const abCount = Math.max(hits, atBats.length - nonAb);
-    const avg = abCount > 0 ? (hits / abCount).toFixed(3).replace(/^0\./, '.') : '.000';
-
-    return {
-      pa: atBats.length,
-      ab: abCount,
-      h: hits,
-      r: runs,
-      rbi: rbi,
-      bb: walks,
-      so: strikeouts,
-      avg: p.avg || avg,
-      atBats
-    };
-  };
+  const getPlayerBattingStats = (p: Player) => computeBatterDisplayStats(p);
 
   // Team totals
   const getTeamTotals = (team: Team) => {
@@ -359,6 +290,7 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
       type: 'REPLACE_STATE',
       state: {
         ...state,
+        pitcher: state.isTop ? editingHomeTeam.pitcher : editingAwayTeam.pitcher,
         awayTeam: editingAwayTeam,
         homeTeam: editingHomeTeam
       }
@@ -2661,7 +2593,7 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
                           type="number" 
                           value={currentEditingTeam.pitcher.battersFaced !== undefined ? currentEditingTeam.pitcher.battersFaced : ''} 
                           placeholder="自動"
-                          onChange={(e) => handleUpdateEditingPlayer(activeTeamTab, 'pitcher', 0, 'battersFaced', parseInt(e.target.value, 10) || 0)}
+                          onChange={(e) => handleUpdateEditingPlayer(activeTeamTab, 'pitcher', 0, 'battersFaced', e.target.value === '' ? undefined : (parseInt(e.target.value, 10) || 0))}
                           className="w-full bg-slate-900 border border-slate-700 px-2 py-1.5 rounded text-yellow-400 font-bold"
                         />
                       </div>
@@ -2689,7 +2621,7 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] text-slate-400 mb-1">奪三振 (K)</label>
+                        <label className="block text-[10px] text-slate-400 mb-1">奪三振 (SO)</label>
                         <input 
                           type="number" 
                           value={currentEditingTeam.pitcher.strikeouts || 0} 
@@ -2705,6 +2637,77 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
                           onChange={(e) => handleUpdateEditingPlayer(activeTeamTab, 'pitcher', 0, 'runsAllowed', parseInt(e.target.value, 10) || 0)}
                           className="w-full bg-slate-900 border border-slate-700 px-2 py-1.5 rounded text-slate-200 font-bold"
                         />
+                      </div>
+                    </div>
+
+                    {/* Broadcast Pitcher Card Extended Stats */}
+                    <div className="pt-2 border-t border-slate-800/80">
+                      <div className="text-[10px] font-bold text-cyan-400/90 mb-1.5">轉播字卡數據 (投手數據卡欄位)</div>
+                      <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-xs font-mono">
+                        <div>
+                          <label className="block text-[10px] text-slate-400 mb-1">出賽 (G)</label>
+                          <input
+                            type="number"
+                            min={0}
+                            value={currentEditingTeam.pitcher.games ?? ''}
+                            placeholder="0"
+                            onChange={(e) => handleUpdateEditingPlayer(activeTeamTab, 'pitcher', 0, 'games', e.target.value === '' ? undefined : Math.max(0, parseInt(e.target.value, 10) || 0))}
+                            className="w-full bg-slate-900 border border-slate-700 px-2 py-1.5 rounded text-white font-bold"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] text-slate-400 mb-1">先發 (GS)</label>
+                          <input
+                            type="number"
+                            min={0}
+                            value={currentEditingTeam.pitcher.gamesStarted ?? ''}
+                            placeholder="0"
+                            onChange={(e) => handleUpdateEditingPlayer(activeTeamTab, 'pitcher', 0, 'gamesStarted', e.target.value === '' ? undefined : Math.max(0, parseInt(e.target.value, 10) || 0))}
+                            className="w-full bg-slate-900 border border-slate-700 px-2 py-1.5 rounded text-white font-bold"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] text-slate-400 mb-1">勝投 (W)</label>
+                          <input
+                            type="number"
+                            min={0}
+                            value={currentEditingTeam.pitcher.wins ?? ''}
+                            placeholder="0"
+                            onChange={(e) => handleUpdateEditingPlayer(activeTeamTab, 'pitcher', 0, 'wins', e.target.value === '' ? undefined : Math.max(0, parseInt(e.target.value, 10) || 0))}
+                            className="w-full bg-slate-900 border border-slate-700 px-2 py-1.5 rounded text-emerald-300 font-bold"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] text-slate-400 mb-1">敗投 (L)</label>
+                          <input
+                            type="number"
+                            min={0}
+                            value={currentEditingTeam.pitcher.losses ?? ''}
+                            placeholder="0"
+                            onChange={(e) => handleUpdateEditingPlayer(activeTeamTab, 'pitcher', 0, 'losses', e.target.value === '' ? undefined : Math.max(0, parseInt(e.target.value, 10) || 0))}
+                            className="w-full bg-slate-900 border border-slate-700 px-2 py-1.5 rounded text-rose-300 font-bold"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] text-slate-400 mb-1">防禦率 (ERA)</label>
+                          <input
+                            type="text"
+                            value={currentEditingTeam.pitcher.era ?? ''}
+                            placeholder="0.00"
+                            onChange={(e) => handleUpdateEditingPlayer(activeTeamTab, 'pitcher', 0, 'era', e.target.value)}
+                            className="w-full bg-slate-900 border border-slate-700 px-2 py-1.5 rounded text-amber-300 font-bold"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] text-slate-400 mb-1">WHIP</label>
+                          <input
+                            type="text"
+                            value={currentEditingTeam.pitcher.whip ?? ''}
+                            placeholder="0.00"
+                            onChange={(e) => handleUpdateEditingPlayer(activeTeamTab, 'pitcher', 0, 'whip', e.target.value)}
+                            className="w-full bg-slate-900 border border-slate-700 px-2 py-1.5 rounded text-cyan-300 font-bold"
+                          />
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -2799,17 +2802,83 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
                                     className="w-8 bg-transparent text-sky-400 font-bold text-center outline-none" 
                                   />
                                 </div>
-                                <div className="flex items-center gap-1 bg-slate-950 px-2 py-1 rounded border border-slate-800" title="三振 (SO)">
-                                  <span className="text-[10px] text-rose-400">K</span>
-                                  <input 
-                                    type="number" 
-                                    value={p.strikeouts !== undefined ? p.strikeouts : stats.so} 
-                                    onChange={(e) => handleUpdateEditingPlayer(activeTeamTab, 'lineup', idx, 'strikeouts', parseInt(e.target.value, 10) || 0)}
-                                    className="w-8 bg-transparent text-rose-400 font-bold text-center outline-none" 
+                                  <div className="flex items-center gap-1 bg-slate-950 px-2 py-1 rounded border border-slate-800" title="三振 (SO)">
+                                    <span className="text-[10px] text-rose-400">K</span>
+                                    <input 
+                                      type="number" 
+                                      value={p.strikeouts !== undefined ? p.strikeouts : stats.so} 
+                                      onChange={(e) => handleUpdateEditingPlayer(activeTeamTab, 'lineup', idx, 'strikeouts', parseInt(e.target.value, 10) || 0)}
+                                      className="w-8 bg-transparent text-rose-400 font-bold text-center outline-none" 
+                                    />
+                                  </div>
+                                </div>
+                              </div>
+
+                              {/* Broadcast Batter Stats Card Fields (AVG, AB, H, HR, RBI, OPS) */}
+                              <div className="pt-2 border-t border-slate-800/60 grid grid-cols-3 sm:grid-cols-6 gap-2 text-xs font-mono">
+                                <div>
+                                  <label className="block text-[10px] text-slate-400 mb-0.5">AVG</label>
+                                  <input
+                                    type="text"
+                                    value={p.avg ?? ''}
+                                    placeholder={stats.avg}
+                                    onChange={(e) => handleUpdateEditingPlayer(activeTeamTab, 'lineup', idx, 'avg', e.target.value === '' ? undefined : e.target.value)}
+                                    className="w-full bg-slate-950 border border-slate-800 focus:border-cyan-500 px-2 py-1 rounded text-cyan-300 font-bold text-center outline-none"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[10px] text-slate-400 mb-0.5">AB (打數)</label>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    value={p.ab !== undefined ? p.ab : ''}
+                                    placeholder={String(stats.ab)}
+                                    onChange={(e) => handleUpdateEditingPlayer(activeTeamTab, 'lineup', idx, 'ab', e.target.value === '' ? undefined : Math.max(0, parseInt(e.target.value, 10) || 0))}
+                                    className="w-full bg-slate-950 border border-slate-800 focus:border-cyan-500 px-2 py-1 rounded text-white font-bold text-center outline-none"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[10px] text-slate-400 mb-0.5">H (安打)</label>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    value={p.hits !== undefined ? p.hits : stats.h}
+                                    onChange={(e) => handleUpdateEditingPlayer(activeTeamTab, 'lineup', idx, 'hits', Math.max(0, parseInt(e.target.value, 10) || 0))}
+                                    className="w-full bg-slate-950 border border-slate-800 focus:border-yellow-500 px-2 py-1 rounded text-yellow-400 font-bold text-center outline-none"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[10px] text-slate-400 mb-0.5">HR (全壘打)</label>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    value={p.hr !== undefined ? p.hr : ''}
+                                    placeholder={String(stats.hr)}
+                                    onChange={(e) => handleUpdateEditingPlayer(activeTeamTab, 'lineup', idx, 'hr', e.target.value === '' ? undefined : Math.max(0, parseInt(e.target.value, 10) || 0))}
+                                    className="w-full bg-slate-950 border border-slate-800 focus:border-amber-500 px-2 py-1 rounded text-amber-300 font-bold text-center outline-none"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[10px] text-slate-400 mb-0.5">RBI (打點)</label>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    value={p.rbi || 0}
+                                    onChange={(e) => handleUpdateEditingPlayer(activeTeamTab, 'lineup', idx, 'rbi', Math.max(0, parseInt(e.target.value, 10) || 0))}
+                                    className="w-full bg-slate-950 border border-slate-800 focus:border-cyan-500 px-2 py-1 rounded text-white font-bold text-center outline-none"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[10px] text-slate-400 mb-0.5">OPS</label>
+                                  <input
+                                    type="text"
+                                    value={p.ops ?? ''}
+                                    placeholder={stats.ops}
+                                    onChange={(e) => handleUpdateEditingPlayer(activeTeamTab, 'lineup', idx, 'ops', e.target.value === '' ? undefined : e.target.value)}
+                                    className="w-full bg-slate-950 border border-slate-800 focus:border-cyan-500 px-2 py-1 rounded text-emerald-300 font-bold text-center outline-none"
                                   />
                                 </div>
                               </div>
-                            </div>
 
                             {/* Row 2: At-Bat Badges (Click to select like position swapping) */}
                             <div className="pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-1.5 text-xs">

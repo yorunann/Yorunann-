@@ -9,6 +9,9 @@ export interface Player {
   position?: string;
   atBats?: string[];
   avg?: string;
+  ab?: number;
+  hr?: number;
+  ops?: string;
   inningsPitched?: string;
   battersFaced?: number;
   strikeouts?: number;
@@ -20,6 +23,12 @@ export interface Player {
   earnedRuns?: number;
   hitsAllowed?: number;
   runsAllowed?: number;
+  games?: number;
+  gamesStarted?: number;
+  wins?: number;
+  losses?: number;
+  era?: string;
+  whip?: string;
   isStarter?: boolean;
   previousPlayers?: Player[];
 }
@@ -90,6 +99,18 @@ export interface GameMeta {
   broadcastPlayerNumberStyle?: 'normal' | 'gray' | 'hidden';
   broadcastVisible?: boolean;
   broadcastAnimKey?: number;
+  broadcastShowBatterAbCard?: boolean;
+  broadcastShowBatterStatsCard?: boolean;
+  broadcastShowPitcherStatsCard?: boolean;
+  broadcastBatterAbX?: number;
+  broadcastBatterAbY?: number;
+  broadcastBatterAbScale?: number;
+  broadcastBatterStatsX?: number;
+  broadcastBatterStatsY?: number;
+  broadcastBatterStatsScale?: number;
+  broadcastPitcherStatsX?: number;
+  broadcastPitcherStatsY?: number;
+  broadcastPitcherStatsScale?: number;
   swapSides?: boolean;
   lineupPlayerNameSize?: number;
   lineupTeamNameSize?: number;

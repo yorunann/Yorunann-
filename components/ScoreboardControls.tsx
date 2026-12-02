@@ -2077,40 +2077,95 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
                 </div>
              </div>
              
-             <div className="mt-4 pt-4 border-t w-full">
-               <h4 className="font-semibold text-gray-600 text-xs uppercase mb-2">{language === 'en' ? 'Broadcast Mode Settings' : language === 'zh' ? '轉播模式設定' : '配信モード設定'}</h4>
-               <div className="flex items-center gap-2 flex-wrap">
-                 <button
-                   onClick={() => dispatch({ type: 'TOGGLE_ADJUSTMENT_MODE' })}
-                   className={`flex items-center gap-2 px-3 py-2 rounded text-sm font-medium transition-colors ${
-                     state.isAdjustmentMode 
-                       ? 'bg-blue-600 text-white shadow-inner' 
-                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-300'
-                   }`}
-                 >
-                   {state.isAdjustmentMode ? <Check size={16} /> : <Settings size={16} />}
-                   {state.isAdjustmentMode 
-                     ? (language === 'en' ? 'Finish Adjustment' : language === 'zh' ? '結束調整' : '調整終了') 
-                     : (language === 'en' ? 'Adjustment Mode' : language === 'zh' ? '調整模式' : '調整モード')}
-                 </button>
+               <div className="mt-4 pt-4 border-t w-full">
+                 <h4 className="font-semibold text-gray-600 text-xs uppercase mb-2">{language === 'en' ? 'Broadcast Mode Settings' : language === 'zh' ? '轉播模式設定' : '配信モード設定'}</h4>
 
-                 {state.isAdjustmentMode && (
+                 {/* Extra Broadcast Graphic Card Toggles */}
+                 <div className="mb-2.5 space-y-1.5">
+                   <div className="text-[11px] font-semibold text-slate-500">
+                     {language === 'en' ? 'Broadcast Graphic Cards' : language === 'zh' ? '轉播字卡顯示切換' : '実況グラフィックカード'}
+                   </div>
+                   <div className="grid grid-cols-3 gap-1.5">
+                     <button
+                       type="button"
+                       onClick={() => dispatch({ type: 'UPDATE_META', field: 'broadcastShowBatterAbCard', value: !state.meta.broadcastShowBatterAbCard })}
+                       className={`px-2 py-2 rounded border text-xs font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                         state.meta.broadcastShowBatterAbCard
+                           ? 'bg-cyan-600 border-cyan-500 text-white shadow-sm'
+                           : 'bg-white border-gray-300 text-gray-600 hover:bg-slate-50'
+                       }`}
+                     >
+                       {state.meta.broadcastShowBatterAbCard ? <Eye size={13} /> : <EyeOff size={13} />}
+                       <span>{language === 'en' ? 'Batter AB' : language === 'zh' ? '打者打席' : '打者打席'}</span>
+                     </button>
+                     <button
+                       type="button"
+                       onClick={() => dispatch({ type: 'UPDATE_META', field: 'broadcastShowBatterStatsCard', value: !state.meta.broadcastShowBatterStatsCard })}
+                       className={`px-2 py-2 rounded border text-xs font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                         state.meta.broadcastShowBatterStatsCard
+                           ? 'bg-indigo-600 border-indigo-500 text-white shadow-sm'
+                           : 'bg-white border-gray-300 text-gray-600 hover:bg-slate-50'
+                       }`}
+                     >
+                       {state.meta.broadcastShowBatterStatsCard ? <Eye size={13} /> : <EyeOff size={13} />}
+                       <span>{language === 'en' ? 'Batter Stats' : language === 'zh' ? '打者數據' : '打者成績'}</span>
+                     </button>
+                     <button
+                       type="button"
+                       onClick={() => dispatch({ type: 'UPDATE_META', field: 'broadcastShowPitcherStatsCard', value: !state.meta.broadcastShowPitcherStatsCard })}
+                       className={`px-2 py-2 rounded border text-xs font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                         state.meta.broadcastShowPitcherStatsCard
+                           ? 'bg-emerald-600 border-emerald-500 text-white shadow-sm'
+                           : 'bg-white border-gray-300 text-gray-600 hover:bg-slate-50'
+                       }`}
+                     >
+                       {state.meta.broadcastShowPitcherStatsCard ? <Eye size={13} /> : <EyeOff size={13} />}
+                       <span>{language === 'en' ? 'Pitcher Stats' : language === 'zh' ? '投手數據' : '投手成績'}</span>
+                     </button>
+                   </div>
+                 </div>
+
+                 <div className="flex items-center gap-2 flex-wrap">
                    <button
-                     type="button"
-                     onClick={() => {
-                       dispatch({ type: 'UPDATE_META', field: 'broadcastMarginX', value: 20 });
-                       dispatch({ type: 'UPDATE_META', field: 'broadcastMarginY', value: 20 });
-                       dispatch({ type: 'UPDATE_META', field: 'broadcastScale', value: 1.0 });
-                       dispatch({ type: 'UPDATE_META', field: 'broadcastVisible', value: true });
-                     }}
-                     className="px-3 py-2 bg-orange-600 hover:bg-orange-700 active:bg-orange-800 text-white font-medium rounded text-sm cursor-pointer flex items-center gap-1.5 shadow-xs transition-colors active:scale-95"
-                     title={language === 'zh' ? '若記分板被拖離畫面或消失，點此立即歸位至左下角預設位置' : 'Reset position if lost'}
+                     onClick={() => dispatch({ type: 'TOGGLE_ADJUSTMENT_MODE' })}
+                     className={`flex items-center gap-2 px-3 py-2 rounded text-sm font-medium transition-colors ${
+                       state.isAdjustmentMode 
+                         ? 'bg-blue-600 text-white shadow-inner' 
+                         : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-300'
+                     }`}
                    >
-                     <RotateCcw size={14} />
-                     <span>{language === 'zh' ? '歸位記分板' : 'Reset Position'}</span>
+                     {state.isAdjustmentMode ? <Check size={16} /> : <Settings size={16} />}
+                     {state.isAdjustmentMode 
+                       ? (language === 'en' ? 'Finish Adjustment' : language === 'zh' ? '結束調整' : '調整終了') 
+                       : (language === 'en' ? 'Adjustment Mode' : language === 'zh' ? '調整模式' : '調整モード')}
                    </button>
-                 )}
-               </div>
+
+                   {state.isAdjustmentMode && (
+                     <button
+                       type="button"
+                       onClick={() => {
+                         dispatch({ type: 'UPDATE_META', field: 'broadcastMarginX', value: 20 });
+                         dispatch({ type: 'UPDATE_META', field: 'broadcastMarginY', value: 20 });
+                         dispatch({ type: 'UPDATE_META', field: 'broadcastScale', value: 1.0 });
+                         dispatch({ type: 'UPDATE_META', field: 'broadcastVisible', value: true });
+                         dispatch({ type: 'UPDATE_META', field: 'broadcastBatterAbX', value: 1280 });
+                         dispatch({ type: 'UPDATE_META', field: 'broadcastBatterAbY', value: 20 });
+                         dispatch({ type: 'UPDATE_META', field: 'broadcastBatterAbScale', value: 1.0 });
+                         dispatch({ type: 'UPDATE_META', field: 'broadcastBatterStatsX', value: 650 });
+                         dispatch({ type: 'UPDATE_META', field: 'broadcastBatterStatsY', value: 20 });
+                         dispatch({ type: 'UPDATE_META', field: 'broadcastBatterStatsScale', value: 1.0 });
+                         dispatch({ type: 'UPDATE_META', field: 'broadcastPitcherStatsX', value: 1460 });
+                         dispatch({ type: 'UPDATE_META', field: 'broadcastPitcherStatsY', value: 200 });
+                         dispatch({ type: 'UPDATE_META', field: 'broadcastPitcherStatsScale', value: 1.0 });
+                       }}
+                       className="px-3 py-2 bg-orange-600 hover:bg-orange-700 active:bg-orange-800 text-white font-medium rounded text-sm cursor-pointer flex items-center gap-1.5 shadow-xs transition-colors active:scale-95"
+                       title={language === 'zh' ? '若記分板或字卡被拖離畫面或消失，點此立即歸位至預設位置' : 'Reset position if lost'}
+                     >
+                       <RotateCcw size={14} />
+                       <span>{language === 'zh' ? '歸位記分板' : 'Reset Position'}</span>
+                     </button>
+                   )}
+                 </div>
                {state.isAdjustmentMode && (
                   <div className="mt-3 space-y-3">
                      {/* Font Sizes Section */}

@@ -3,7 +3,7 @@
 import React, { useReducer, useEffect, useRef, useState } from 'react';
 import { GameState, ActionType, Player } from './types';
 import { INITIAL_STATE } from './constants';
-import { ScoreboardDisplay } from './components/ScoreboardDisplay';
+import { ScoreboardDisplay, type ObsCardType } from './components/ScoreboardDisplay';
 import { ScoreboardControls } from './components/ScoreboardControls';
 import { MonitorPlay, Maximize, Minimize, Keyboard, Settings, ExternalLink, RotateCcw, BookOpen, Plus, Minus, Menu, X, Smartphone, Sliders, Tv, Link2 } from 'lucide-react';
 import { useShortcuts, DEFAULT_SHORTCUTS, ShortcutMap } from './hooks/useShortcuts';
@@ -204,7 +204,7 @@ export const App: React.FC = () => {
     return mode === 'obs' || mode === 'overlay' || urlParams.get('transparent') === '1' || urlParams.get('transparent') === 'true';
   });
 
-  const [obsLayoutParam] = useState<GameState['displayMode'] | null>(() => {
+  const [obsCardParam] = useState<ObsCardType | null>(() => {
     if (typeof window === 'undefined') return null;
     const urlParams = new URLSearchParams(window.location.search);
     const card = (urlParams.get('card') || urlParams.get('layout') || '').toLowerCase();
@@ -212,8 +212,16 @@ export const App: React.FC = () => {
     if (card === 'lineup') return 'lineup';
     if (card === 'rhe' || card === 'box' || card === 'inning') return 'rhe';
     if (card === 'default' || card === 'classic') return 'default';
+    if (card === 'batter-ab' || card === 'batterab') return 'batter-ab';
+    if (card === 'batter-stats' || card === 'batterstats') return 'batter-stats';
+    if (card === 'pitcher-stats' || card === 'pitcherstats') return 'pitcher-stats';
     return null;
   });
+
+  const obsLayoutParam: GameState['displayMode'] | null =
+    obsCardParam === 'batter-ab' || obsCardParam === 'batter-stats' || obsCardParam === 'pitcher-stats'
+      ? 'broadcast'
+      : obsCardParam;
 
   const [isObsModalOpen, setIsObsModalOpen] = useState(false);
 
@@ -874,6 +882,7 @@ export const App: React.FC = () => {
           language={scoreboardLanguage}
           isVerticalFullscreen={false}
           isObsMode={true}
+          obsCard={obsCardParam}
         />
       </div>
     );
@@ -1298,7 +1307,7 @@ export const App: React.FC = () => {
        {/* Footer */}
        <footer className="bg-slate-900 text-slate-500 text-[10px] text-center p-1 border-t border-slate-800 flex flex-col sm:flex-row justify-center items-center gap-1 z-50 relative">
           <span>Made by Yorunann</span>
-          <span className="text-slate-600 ml-2">v3.6.3</span>
+          <span className="text-slate-600 ml-2">v3.6.4</span>
        </footer>
 
         <ShortcutSettingsModal
