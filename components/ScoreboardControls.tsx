@@ -24,6 +24,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
+import { GameClockControls } from './GameClockControls';
 
 interface ControlsProps {
   state: GameState;
@@ -1469,6 +1470,9 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
                   </button>
                </div>
              </div>
+
+             {/* Game time limit countdown */}
+             <GameClockControls state={state} dispatch={dispatch} language={language} variant="light" />
 
              {/* Toggles */}
              <div className="grid grid-cols-1 gap-2">

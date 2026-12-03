@@ -1,5 +1,6 @@
 import { GameState, ActionType, Player, Team, PlateAppearanceRecord } from './types';
 import { INITIAL_STATE } from './constants';
+import { createGameClock, getGameClockRemainingMs } from './utils/gameClock';
 
 const generateId = () => Math.random().toString(36).substr(2, 9);
 
@@ -1718,6 +1719,36 @@ function baseReducer(state: GameState, action: ActionType): GameState {
     
     case 'DECREMENT_TIMER':
       return { ...state, timer: Math.max(0, state.timer - 1) };
+
+    case 'GAME_CLOCK': {
+      const now = Date.now();
+      const clock = state.gameClock ?? createGameClock();
+      const remainingNow = getGameClockRemainingMs(clock, now);
+      switch (action.op) {
+        case 'setDuration':
+          return { ...state, gameClock: createGameClock(action.minutes) };
+        case 'start':
+          if (clock.enabled && clock.startedAt !== null) return state;
+          if (remainingNow <= 0) return { ...state, gameClock: { ...clock, enabled: true } };
+          return { ...state, gameClock: { ...clock, enabled: true, remainingMs: remainingNow, startedAt: now } };
+        case 'pause':
+          if (clock.startedAt === null) return state;
+          return { ...state, gameClock: { ...clock, remainingMs: remainingNow, startedAt: null } };
+        case 'reset':
+          return { ...state, gameClock: { ...clock, enabled: true, remainingMs: clock.durationMs, startedAt: null } };
+        case 'adjust': {
+          const next = Math.max(0, remainingNow + action.deltaMs);
+          return {
+            ...state,
+            // Once time has run out the clock counts as stopped: added time waits for Start.
+            gameClock: { ...clock, enabled: true, remainingMs: next, startedAt: clock.startedAt === null || remainingNow <= 0 ? null : now },
+          };
+        }
+        case 'disable':
+          return { ...state, gameClock: { ...clock, enabled: false, remainingMs: remainingNow, startedAt: null } };
+      }
+      return state;
+    }
 
     case 'TOGGLE_VISIBILITY':
       return { ...state, [action.field]: !state[action.field] };

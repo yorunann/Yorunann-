@@ -22,6 +22,7 @@ import {
 } from '@dnd-kit/sortable';
 import {CSS} from '@dnd-kit/utilities';
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
+import { GameClockBadge } from './GameClockBadge';
 
 interface ScoreboardDisplayProps {
   state: GameState;
@@ -644,6 +645,9 @@ export const ScoreboardDisplay = forwardRef<HTMLDivElement, ScoreboardDisplayPro
   // the current isTop (which has already flipped when the K was the third out).
   const kPitchingIsHome = state.strikeoutPitchingSide ? state.strikeoutPitchingSide === 'home' : state.isTop;
   const kColor = kPitchingIsHome ? state.homeTeam.color : state.awayTeam.color;
+  // Game time limit: always on the venue scoreboard; on OBS / broadcast only when enabled for broadcast.
+  const showGameClockOnBroadcast = state.meta.broadcastShowGameClock ?? true;
+  const showGameClockHere = !isObsMode || showGameClockOnBroadcast;
   const [showUmpireControls, setShowUmpireControls] = useState(false);
   const umpireTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ignoreUmpireClickRef = useRef(false);
@@ -1057,6 +1061,8 @@ export const ScoreboardDisplay = forwardRef<HTMLDivElement, ScoreboardDisplayPro
                     </span>
                </div>)}
             </div>
+
+            {showGameClockHere && <GameClockBadge clock={state.gameClock} language={language} variant="bar" className="border-b border-slate-600" />}
 
             {/* Middle: Bases & Counts */}
             <div className={isVerticalFullscreen ? "flex-1 flex flex-row items-center justify-evenly w-full relative min-h-0" : "flex-1 flex flex-col items-center justify-evenly w-full relative min-h-0"}>
@@ -1591,6 +1597,8 @@ export const ScoreboardDisplay = forwardRef<HTMLDivElement, ScoreboardDisplayPro
                         </div>
                     </div>
                 </div>
+
+                {showGameClockHere && <GameClockBadge clock={state.gameClock} language={language} variant="bar" className="border-b border-slate-600" />}
 
                 {/* Middle: Bases & Counts (No overflow, scaled gracefully) */}
                 <div className="flex-1 flex flex-row items-center justify-center w-full relative min-h-0 px-2 sm:px-4 overflow-hidden">
@@ -2341,6 +2349,15 @@ export const ScoreboardDisplay = forwardRef<HTMLDivElement, ScoreboardDisplayPro
           onTouchStart={handleDrag}
           onWheel={handleScale}
         >
+          {/* Game time limit tab on top of the scorebug (toggle: meta.broadcastShowGameClock) */}
+          {state.meta.broadcastVisible !== false && showGameClockOnBroadcast && (
+            <GameClockBadge
+              clock={state.gameClock}
+              language={language}
+              variant="pill"
+              style={{ fontSize: `${state.meta.broadcastTimerSize ?? 24}px` }}
+            />
+          )}
           {/* Main broadcast overlay card with choreographed entrance animation */}
           <AnimatePresence mode="wait">
             {state.meta.broadcastVisible !== false && (

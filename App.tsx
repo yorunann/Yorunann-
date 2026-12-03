@@ -277,7 +277,9 @@ export const App: React.FC = () => {
             curr.meta?.broadcastWidth === remoteState.meta?.broadcastWidth &&
             curr.meta?.broadcastMarginX === remoteState.meta?.broadcastMarginX &&
             curr.meta?.broadcastMarginY === remoteState.meta?.broadcastMarginY &&
-            curr.isAdjustmentMode === remoteState.isAdjustmentMode
+            curr.isAdjustmentMode === remoteState.isAdjustmentMode &&
+            curr.meta?.broadcastShowGameClock === remoteState.meta?.broadcastShowGameClock &&
+            JSON.stringify(curr.gameClock) === JSON.stringify(remoteState.gameClock)
         ) {
           if (remoteLang && remoteLang !== scoreboardLanguage) setScoreboardLanguage(remoteLang);
           return;
@@ -636,13 +638,14 @@ export const App: React.FC = () => {
         const previousState = history[history.length - 1];
         setHistory(prev => prev.slice(0, -1));
         isLocalAction.current = true;
-        dispatch({ type: 'REPLACE_STATE', state: previousState });
+        // The game clock runs in real time; undoing a play must not rewind or restart it.
+        dispatch({ type: 'REPLACE_STATE', state: { ...previousState, gameClock: state.gameClock } });
       }
       return;
     }
 
     // Save history for relevant actions
-    const ignoredActions = ['DECREMENT_TIMER', 'SET_TIMER', 'TOGGLE_TIMER', 'SET_ANIMATION', 'REPLACE_STATE'];
+    const ignoredActions = ['DECREMENT_TIMER', 'SET_TIMER', 'TOGGLE_TIMER', 'SET_ANIMATION', 'REPLACE_STATE', 'GAME_CLOCK'];
     if (!ignoredActions.includes(action.type)) {
       setHistory(prev => [...prev.slice(-49), state]);
     }
@@ -1249,7 +1252,7 @@ export const App: React.FC = () => {
        {/* Footer */}
        <footer className="bg-slate-900 text-slate-500 text-[10px] text-center p-1 border-t border-slate-800 flex flex-col sm:flex-row justify-center items-center gap-1 z-50 relative">
           <span>Made by Yorunann &amp; Good9tTo9t</span>
-          <span className="text-slate-600 ml-2">v3.6.1</span>
+          <span className="text-slate-600 ml-2">v3.7.0</span>
        </footer>
 
         <ShortcutSettingsModal

@@ -78,6 +78,7 @@ export interface GameMeta {
   broadcastScoreWidth?: number;
   broadcastInningWidth?: number;
   broadcastShowTimer?: boolean;
+  broadcastShowGameClock?: boolean; // game time limit clock on broadcast/OBS (default: shown)
   broadcastShowPitchCount?: boolean;
   broadcastTeamNameSize?: number;
   broadcastPlayerNameSize?: number;
@@ -94,6 +95,17 @@ export interface GameMeta {
   lineupTeamNameSize?: number;
   lineupLogoSize?: number;
   settingsVersion?: number;
+}
+
+// Game time limit countdown (e.g. 90-minute amateur games).
+// Timestamp-based so every device computes the same remaining time locally:
+//   remaining = remainingMs - (now - startedAt)   while running
+//   remaining = remainingMs                       while paused
+export interface GameClock {
+  enabled: boolean;
+  durationMs: number;
+  remainingMs: number;
+  startedAt: number | null; // epoch ms of the last start; null when paused
 }
 
 export interface AnimationData {
@@ -179,6 +191,7 @@ export interface GameState {
   // Which side was pitching when the latest strikeout happened. Recorded at the
   // moment of the K because a third-out strikeout flips isTop in the same step.
   strikeoutPitchingSide?: 'home' | 'away';
+  gameClock?: GameClock;
   isAdjustmentMode?: boolean;
   initialTimer: number;
 
@@ -251,6 +264,9 @@ export type ActionType =
   | { type: 'ADJUST_PLAYER_SCORE'; team: 'home' | 'away'; index: number; field: 'rbi' | 'runs'; amount: number }
   | { type: 'CLEAR_ALL_AT_BATS' }
   | { type: 'UPDATE_META'; field: keyof GameMeta; value: any }
+  | { type: 'GAME_CLOCK'; op: 'start' | 'pause' | 'reset' | 'disable' }
+  | { type: 'GAME_CLOCK'; op: 'setDuration'; minutes: number }
+  | { type: 'GAME_CLOCK'; op: 'adjust'; deltaMs: number }
   | { type: 'TOGGLE_VISIBILITY'; field: 'showPlayerStat' | 'showBatterInfo' | 'showPitcherInfo' | 'showPitchInfo' | 'showCount' | 'showTimer' | 'isAdjustmentMode' }
   | { type: 'SET_VISIBILITY'; field: 'showPlayerStat' | 'showBatterInfo' | 'showPitcherInfo' | 'showPitchInfo' | 'showCount' | 'showTimer'; value: boolean }
   | { type: 'SET_DISPLAY_MODE'; mode: 'default' | 'lineup' | 'rhe' | 'broadcast' }

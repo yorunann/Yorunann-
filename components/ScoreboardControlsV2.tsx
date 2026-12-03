@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { LineupImportModal } from './LineupImportModal';
 import { ImageCropperModal } from './ImageCropperModal';
+import { GameClockControls } from './GameClockControls';
 
 interface ScoreboardControlsV2Props {
   state: GameState;
@@ -972,6 +973,9 @@ export const ScoreboardControlsV2: React.FC<ScoreboardControlsV2Props> = ({
                 </button>
               </div>
             </div>
+
+            {/* Game time limit countdown */}
+            <GameClockControls state={state} dispatch={dispatch} language={language} variant="dark" />
           </>
         )}
 

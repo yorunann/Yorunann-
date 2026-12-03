@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { ScoreboardControls } from './ScoreboardControls';
 import { ScoreboardControlsV2 } from './ScoreboardControlsV2';
+import { GameClockBadge } from './GameClockBadge';
 
 interface MobileRemoteViewProps {
   state: GameState;
@@ -341,6 +342,7 @@ export const MobileRemoteView: React.FC<MobileRemoteViewProps> = ({
         <div className="shrink-0 bg-slate-900 border-b border-slate-800 px-3 py-1.5 flex items-center justify-between text-xs font-mono">
           <div className="flex items-center gap-2 truncate">
             <span className="text-yellow-400 font-bold">{state.isTop ? '▲' : '▼'}{state.inning}局</span>
+            <GameClockBadge clock={state.gameClock} language={language} variant="chip" className="shrink-0" />
             <span className="font-bold text-white truncate">
               {state.awayTeam.name || '客'} <span className="text-emerald-400 font-black">{state.awayTeam.score}</span> - <span className="text-emerald-400 font-black">{state.homeTeam.score}</span> {state.homeTeam.name || '主'}
             </span>
@@ -379,6 +381,7 @@ export const MobileRemoteView: React.FC<MobileRemoteViewProps> = ({
                   <span>{state.isTop ? '▲' : '▼'}</span>
                   <span>{state.inning}局{state.isTop ? '上' : '下'}</span>
                 </div>
+                <GameClockBadge clock={state.gameClock} language={language} variant="chip" className="mt-1" />
                 
                 {/* Balls, Strikes, Outs dots */}
                 <div className="flex flex-col gap-1 mt-1 text-[10px] font-bold font-mono">
