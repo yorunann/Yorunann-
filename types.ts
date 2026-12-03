@@ -157,6 +157,12 @@ export interface RunnerMovement {
   toBase: RunnerDestination;
 }
 
+export interface RunnerBaseMeta {
+  pitcherId?: string;
+  reachedOnError?: boolean;
+  pbAdvances?: number;
+}
+
 export interface PlateAppearanceRecord {
   id: string;
   recordType?: 'pa' | 'sub';
@@ -207,6 +213,9 @@ export interface GameState {
   // Runners (true = occupied)
   bases: [boolean, boolean, boolean]; // 1st, 2nd, 3rd
   baseRunners?: [string | null, string | null, string | null]; // IDs of players occupying 1st, 2nd, 3rd base
+  baseRunnerMeta?: [RunnerBaseMeta | null, RunnerBaseMeta | null, RunnerBaseMeta | null];
+  inningVirtualOuts?: number;
+  pitcherVirtualOuts?: number;
 
   // Active Players
   pitcher: Player;

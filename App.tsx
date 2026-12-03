@@ -2,7 +2,7 @@
 
 import React, { useReducer, useEffect, useRef, useState } from 'react';
 import { GameState, ActionType, Player } from './types';
-import { INITIAL_STATE } from './constants';
+import { INITIAL_STATE, sanitizeGameState } from './constants';
 import { ScoreboardDisplay, type ObsCardType } from './components/ScoreboardDisplay';
 import { ScoreboardControls } from './components/ScoreboardControls';
 import { MonitorPlay, Maximize, Minimize, Keyboard, Settings, ExternalLink, RotateCcw, BookOpen, Plus, Minus, Menu, X, Smartphone, Sliders, Tv, Link2 } from 'lucide-react';
@@ -40,10 +40,10 @@ const getInitialState = (init: GameState): GameState => {
       const dataParam = urlParams.get('d') || urlParams.get('data');
       if (dataParam) {
         const decoded = decodeMatchData(dataParam, init);
-        return {
+        return sanitizeGameState({
           ...decoded,
           animation: null,
-        };
+        }, init);
       }
 
       // Remote / OBS clients sync exclusively from Host via usePeerSync (never load stale local game from localStorage)
@@ -67,7 +67,7 @@ const getInitialState = (init: GameState): GameState => {
     const savedOriginalMode = savedOriginalModeRaw ? Boolean(JSON.parse(savedOriginalModeRaw)) : undefined;
     if (savedState) {
       const parsed = JSON.parse(savedState);
-      return {
+      return sanitizeGameState({
         ...init,
         ...parsed,
         meta: {
@@ -76,7 +76,7 @@ const getInitialState = (init: GameState): GameState => {
           originalBaseballMode: parsed.meta?.originalBaseballMode ?? savedOriginalMode ?? init.meta.originalBaseballMode ?? false,
         },
         animation: null, // Clear any animation on start
-      };
+      }, init);
     }
     if (savedOriginalMode !== undefined) {
       return {
@@ -1307,7 +1307,7 @@ export const App: React.FC = () => {
        {/* Footer */}
        <footer className="bg-slate-900 text-slate-500 text-[10px] text-center p-1 border-t border-slate-800 flex flex-col sm:flex-row justify-center items-center gap-1 z-50 relative">
           <span>Made by Yorunann</span>
-          <span className="text-slate-600 ml-2">v3.6.4</span>
+          <span className="text-slate-600 ml-2">v3.6.5</span>
        </footer>
 
         <ShortcutSettingsModal

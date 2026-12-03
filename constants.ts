@@ -1,6 +1,117 @@
 import { GameState, Player, Team } from './types';
 
-const generateId = () => Math.random().toString(36).substr(2, 9);
+let uniqueIdCounter = 0;
+
+export const createUniqueId = (prefix: string = 'p'): string => {
+  uniqueIdCounter += 1;
+  return `${prefix}-${Date.now().toString(36)}-${uniqueIdCounter.toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+};
+
+const generateId = () => createUniqueId('p');
+
+export const deduplicateTeamPlayers = (team: Team, externalSeen?: Set<string>): Team => {
+  const seen = externalSeen || new Set<string>();
+  const claimUniqueId = (candidate: string | undefined, prefix: string): string => {
+    const trimmed = typeof candidate === 'string' ? candidate.trim() : '';
+    if (trimmed && !seen.has(trimmed)) {
+      seen.add(trimmed);
+      return trimmed;
+    }
+    let nextId = createUniqueId(prefix);
+    while (seen.has(nextId)) {
+      nextId = createUniqueId(prefix);
+    }
+    seen.add(nextId);
+    return nextId;
+  };
+
+  const lineup = (Array.isArray(team.lineup) ? team.lineup : []).map((player) => {
+    const id = claimUniqueId(player.id, 'p');
+    const previousPlayers = Array.isArray(player.previousPlayers)
+      ? player.previousPlayers.map((prevPlayer) => ({
+          ...prevPlayer,
+          id: claimUniqueId(prevPlayer.id, 'prev'),
+        }))
+      : player.previousPlayers;
+    return {
+      ...player,
+      id,
+      ...(previousPlayers !== undefined ? { previousPlayers } : {}),
+    };
+  });
+
+  const bench = (Array.isArray(team.bench) ? team.bench : []).map((player) => ({
+    ...player,
+    id: claimUniqueId(player.id, 'b'),
+  }));
+
+  const pitcherHistory = Array.isArray(team.pitcherHistory)
+    ? team.pitcherHistory.map((hp) => ({
+        ...hp,
+        id: claimUniqueId(hp.id, 'ph'),
+      }))
+    : team.pitcherHistory;
+
+  const pitcher = team.pitcher
+    ? {
+        ...team.pitcher,
+        id: team.pitcher.id && team.pitcher.id.trim() ? team.pitcher.id : createUniqueId('pitcher'),
+      }
+    : team.pitcher;
+
+  return {
+    ...team,
+    lineup,
+    bench,
+    pitcher,
+    ...(pitcherHistory !== undefined ? { pitcherHistory } : {}),
+  };
+};
+
+export const deduplicateGameStatePlayers = (state: GameState): GameState => {
+  const seenPlayerIds = new Set<string>();
+  const awayTeam = deduplicateTeamPlayers(state.awayTeam, seenPlayerIds);
+  const homeTeam = deduplicateTeamPlayers(state.homeTeam, seenPlayerIds);
+
+  const seenPaIds = new Set<string>();
+  const playByPlay = Array.isArray(state.playByPlay)
+    ? state.playByPlay.map((pa) => {
+        const rawId = typeof pa.id === 'string' ? pa.id.trim() : '';
+        let id = rawId && !seenPaIds.has(rawId) ? rawId : createUniqueId('pa');
+        while (seenPaIds.has(id)) {
+          id = createUniqueId('pa');
+        }
+        seenPaIds.add(id);
+        return id === pa.id ? pa : { ...pa, id };
+      })
+    : state.playByPlay;
+
+  return {
+    ...state,
+    awayTeam,
+    homeTeam,
+    playByPlay,
+  };
+};
+
+export const cloneTeamWithFreshIds = (template: Team): Team => {
+  const seen = new Set<string>();
+  const freshId = (prefix: string) => {
+    let nextId = createUniqueId(prefix);
+    while (seen.has(nextId)) {
+      nextId = createUniqueId(prefix);
+    }
+    seen.add(nextId);
+    return nextId;
+  };
+  return {
+    ...template,
+    inningScores: [...template.inningScores],
+    lineup: template.lineup.map((p) => ({ ...p, id: freshId('p') })),
+    bench: template.bench.map((p) => ({ ...p, id: freshId('b') })),
+    pitcher: { ...template.pitcher, id: freshId('pitcher') },
+  };
+};
 
 const defaultLineup = (prefix: string): Player[] => [
   { id: generateId(), name: `${prefix} #1`, number: '01', stat: '.300', position: 'SS' },
@@ -66,6 +177,9 @@ export const INITIAL_STATE: GameState = {
   outs: 0,
   bases: [false, false, false], // No runners
   baseRunners: [null, null, null],
+  baseRunnerMeta: [null, null, null],
+  inningVirtualOuts: 0,
+  pitcherVirtualOuts: 0,
   pitcher: {
     id: 'p1',
     name: 'Zhu',
@@ -137,7 +251,7 @@ export const sanitizeGameState = (loadedState: any, fallbackState: GameState = I
     };
   };
 
-  return {
+  const sanitized: GameState = {
     ...fallbackState,
     ...loadedState,
     awayTeam: sanitizeTeam(loadedState.awayTeam, fallbackState.awayTeam),
@@ -149,6 +263,9 @@ export const sanitizeGameState = (loadedState: any, fallbackState: GameState = I
     outs: typeof loadedState.outs === 'number' ? loadedState.outs : fallbackState.outs,
     bases: Array.isArray(loadedState.bases) && loadedState.bases.length === 3 ? loadedState.bases : fallbackState.bases,
     baseRunners: Array.isArray(loadedState.baseRunners) && loadedState.baseRunners.length === 3 ? loadedState.baseRunners : fallbackState.baseRunners,
+    baseRunnerMeta: Array.isArray(loadedState.baseRunnerMeta) && loadedState.baseRunnerMeta.length === 3 ? loadedState.baseRunnerMeta : (fallbackState.baseRunnerMeta || [null, null, null]),
+    inningVirtualOuts: typeof loadedState.inningVirtualOuts === 'number' ? loadedState.inningVirtualOuts : (fallbackState.inningVirtualOuts ?? 0),
+    pitcherVirtualOuts: typeof loadedState.pitcherVirtualOuts === 'number' ? loadedState.pitcherVirtualOuts : (fallbackState.pitcherVirtualOuts ?? 0),
     pitcher: loadedState.pitcher || fallbackState.pitcher,
     currentPitch: loadedState.currentPitch || fallbackState.currentPitch,
     timer: typeof loadedState.timer === 'number' ? loadedState.timer : fallbackState.timer,
@@ -180,4 +297,6 @@ export const sanitizeGameState = (loadedState: any, fallbackState: GameState = I
     playByPlay: Array.isArray(loadedState.playByPlay) ? loadedState.playByPlay : (fallbackState.playByPlay || []),
     currentPaEvents: Array.isArray(loadedState.currentPaEvents) ? loadedState.currentPaEvents : (fallbackState.currentPaEvents || [])
   };
+
+  return deduplicateGameStatePlayers(sanitized);
 };

@@ -431,7 +431,7 @@ const AnimatedIndicator: React.FC<AnimatedIndicatorProps> = ({ active, colorClas
 };
 
 const LineupColumn = ({ 
-    team, 
+    team: rawTeam, 
     isAway, 
     state, 
     dispatch,
@@ -447,6 +447,25 @@ const LineupColumn = ({
     isObs?: boolean,
     language?: 'en' | 'zh' | 'ja'
 }) => {
+    const team = React.useMemo(() => {
+        const seen = new Set<string>();
+        const toUnique = (p: Player, prefix: string, idx: number): Player => {
+            const rawId = typeof p.id === 'string' ? p.id.trim() : '';
+            if (rawId && !seen.has(rawId)) {
+                seen.add(rawId);
+                return p;
+            }
+            let nextId = `${rawId || prefix}-dup-${idx}`;
+            while (seen.has(nextId)) nextId += `-${idx}`;
+            seen.add(nextId);
+            return { ...p, id: nextId };
+        };
+        return {
+            ...rawTeam,
+            lineup: rawTeam.lineup.map((p, idx) => toUnique(p, 'p', idx)),
+            bench: rawTeam.bench.map((p, idx) => toUnique(p, 'b', idx)),
+        };
+    }, [rawTeam]);
     const isTeamPitching = isAway ? !state.isTop : state.isTop;
     const isTeamBatting = isAway ? state.isTop : !state.isTop;
     const activeBatterId = isTeamBatting ? team.lineup[team.currentBatterIndex]?.id : undefined;

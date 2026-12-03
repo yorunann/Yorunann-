@@ -651,13 +651,13 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
     text += `【${state.awayTeam.name} 投手成績】\n`;
     (state.awayTeam.pitcherHistory || []).forEach((hp) => {
       const bf = (typeof hp.battersFaced === 'number' && hp.battersFaced > 0) ? hp.battersFaced : state.homeTeam.lineup.reduce((acc, p) => acc + (p.atBats?.length || 0), 0);
-      text += `[退場] #${hp.number || '--'} ${hp.name || '---'} | 打者: ${bf} | 局數: ${hp.inningsPitched || '0.0'} | 球數: ${getPitcherCount(hp)} | 三振: ${hp.strikeouts || 0}\n`;
+      text += `#${hp.number || '--'} ${hp.name || '---'} | 打者: ${bf} | 局數: ${hp.inningsPitched || '0.0'} | 球數: ${getPitcherCount(hp)} | 三振: ${hp.strikeouts || 0} | 失分: ${hp.runsAllowed || 0} | 責失: ${hp.earnedRuns || 0}\n`;
     });
     const ap = state.awayTeam.pitcher;
     const apPrevBf = (state.awayTeam.pitcherHistory || []).reduce((acc, p) => acc + (p.battersFaced || 0), 0);
     const apCalcBf = Math.max(0, state.homeTeam.lineup.reduce((acc, p) => acc + (p.atBats?.length || 0), 0) - apPrevBf) + (!state.isTop ? 1 : 0);
     const apBf = (typeof ap.battersFaced === 'number' && ap.battersFaced > 0) ? ap.battersFaced : apCalcBf;
-    text += `[在場] #${ap.number || '--'} ${ap.name || '---'} | 打者: ${apBf} | 局數: ${ap.inningsPitched || '0.0'} | 球數: ${getPitcherCount(ap)} | 三振: ${ap.strikeouts || 0}\n\n`;
+    text += `#${ap.number || '--'} ${ap.name || '---'} | 打者: ${apBf} | 局數: ${ap.inningsPitched || '0.0'} | 球數: ${getPitcherCount(ap)} | 三振: ${ap.strikeouts || 0} | 失分: ${ap.runsAllowed || 0} | 責失: ${ap.earnedRuns || 0}\n\n`;
 
     // Home Batting
     text += `【${state.homeTeam.name} 打擊成績】\n`;
@@ -689,13 +689,13 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
     text += `【${state.homeTeam.name} 投手成績】\n`;
     (state.homeTeam.pitcherHistory || []).forEach((hp) => {
       const bf = (typeof hp.battersFaced === 'number' && hp.battersFaced > 0) ? hp.battersFaced : state.awayTeam.lineup.reduce((acc, p) => acc + (p.atBats?.length || 0), 0);
-      text += `[退場] #${hp.number || '--'} ${hp.name || '---'} | 打者: ${bf} | 局數: ${hp.inningsPitched || '0.0'} | 球數: ${getPitcherCount(hp)} | 三振: ${hp.strikeouts || 0}\n`;
+      text += `#${hp.number || '--'} ${hp.name || '---'} | 打者: ${bf} | 局數: ${hp.inningsPitched || '0.0'} | 球數: ${getPitcherCount(hp)} | 三振: ${hp.strikeouts || 0} | 失分: ${hp.runsAllowed || 0} | 責失: ${hp.earnedRuns || 0}\n`;
     });
     const hp = state.homeTeam.pitcher;
     const hpPrevBf = (state.homeTeam.pitcherHistory || []).reduce((acc, p) => acc + (p.battersFaced || 0), 0);
     const hpCalcBf = Math.max(0, state.awayTeam.lineup.reduce((acc, p) => acc + (p.atBats?.length || 0), 0) - hpPrevBf) + (state.isTop ? 1 : 0);
     const hpBf = (typeof hp.battersFaced === 'number' && hp.battersFaced > 0) ? hp.battersFaced : hpCalcBf;
-    text += `[在場] #${hp.number || '--'} ${hp.name || '---'} | 打者: ${hpBf} | 局數: ${hp.inningsPitched || '0.0'} | 球數: ${getPitcherCount(hp)} | 三振: ${hp.strikeouts || 0}\n`;
+    text += `#${hp.number || '--'} ${hp.name || '---'} | 打者: ${hpBf} | 局數: ${hp.inningsPitched || '0.0'} | 球數: ${getPitcherCount(hp)} | 三振: ${hp.strikeouts || 0} | 失分: ${hp.runsAllowed || 0} | 責失: ${hp.earnedRuns || 0}\n`;
     text += `========================================================\n`;
 
     return text;
@@ -1716,7 +1716,7 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
 
                           rows.push(
                             <tr 
-                              key={p.id || idx} 
+                              key={`${p.id || 'p'}-${idx}`} 
                               className={`border-b border-slate-800/60 font-mono text-center hover:bg-slate-800/40 transition-colors ${
                                 isCurrentBatter ? 'bg-blue-950/40 border-l-2 border-l-blue-400' : isSub ? 'bg-amber-950/20' : ''
                               }`}
@@ -1850,7 +1850,7 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
                         {(currentDisplayTeam.pitcherHistory || []).map((hp, hIdx) => {
                           const bf = (typeof hp.battersFaced === 'number' && hp.battersFaced > 0) ? hp.battersFaced : otherTeam.lineup.reduce((acc, p) => acc + (p.atBats?.length || 0), 0);
                           return (
-                            <tr key={hp.id || `h-${hIdx}`} className="border-b border-slate-800/40 hover:bg-slate-800/20 text-slate-300 bg-slate-900/30">
+                            <tr key={`${hp.id || 'hp'}-${hIdx}`} className="border-b border-slate-800/40 hover:bg-slate-800/20 text-slate-300 bg-slate-900/30">
                               <td className="py-2.5 px-3 text-left font-sans text-slate-200 font-bold flex items-center gap-2">
                                 <span>{hp.name || '---'}</span>
                                 <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-mono">P</span>
@@ -2121,7 +2121,7 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
 
                           return (
                             <div
-                              key={pa.id || idx}
+                              key={`${pa.id || 'sub'}-${idx}`}
                               className={`rounded-2xl p-3 sm:px-4 sm:py-3 border shadow-md transition-all ${
                                 isPitcherSub
                                   ? 'bg-sky-950/35 border-sky-700/50 hover:border-sky-500/70'
@@ -2230,7 +2230,7 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
 
                         return (
                           <div
-                            key={pa.id || idx}
+                            key={`${pa.id || 'pa'}-${idx}`}
                             onClick={() => {
                               if (hasDetails) {
                                 setExpandedPaIds(prev => ({ ...prev, [pa.id]: !prev[pa.id] }));
@@ -2568,7 +2568,7 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
                       <span className="text-[11px] text-slate-400 font-mono">PITCHER</span>
                     </div>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-7 gap-2 text-xs font-mono">
+                    <div className="grid grid-cols-2 sm:grid-cols-8 gap-2 text-xs font-mono">
                       <div>
                         <label className="block text-[10px] text-slate-400 mb-1">姓名</label>
                         <input 
@@ -2636,6 +2636,15 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
                           value={currentEditingTeam.pitcher.runsAllowed || 0} 
                           onChange={(e) => handleUpdateEditingPlayer(activeTeamTab, 'pitcher', 0, 'runsAllowed', parseInt(e.target.value, 10) || 0)}
                           className="w-full bg-slate-900 border border-slate-700 px-2 py-1.5 rounded text-slate-200 font-bold"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] text-slate-400 mb-1">責失 (ER)</label>
+                        <input 
+                          type="number" 
+                          value={currentEditingTeam.pitcher.earnedRuns || 0} 
+                          onChange={(e) => handleUpdateEditingPlayer(activeTeamTab, 'pitcher', 0, 'earnedRuns', parseInt(e.target.value, 10) || 0)}
+                          className="w-full bg-slate-900 border border-slate-700 px-2 py-1.5 rounded text-amber-300 font-bold"
                         />
                       </div>
                     </div>
@@ -2729,7 +2738,7 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
                         const stats = getPlayerBattingStats(p);
                         return (
                           <div 
-                            key={p.id || idx} 
+                            key={`${p.id || 'edit'}-${idx}`} 
                             className="bg-slate-900/90 border border-slate-800 p-3 rounded-xl space-y-2.5 hover:border-slate-700 transition-colors"
                           >
                             {/* Row 1: Player Profile & Quick Numbers */}
@@ -3021,9 +3030,9 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
                   </div>
                 ) : (
                   <div className="space-y-2.5">
-                    {savedRecords.map(rec => (
+                    {savedRecords.map((rec, recIdx) => (
                       <div 
-                        key={rec.id} 
+                        key={`${rec.id || 'rec'}-${recIdx}`} 
                         className="bg-slate-900/90 border border-slate-800 hover:border-slate-700 p-3 sm:p-4 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 transition-colors"
                       >
                         <div className="space-y-1">

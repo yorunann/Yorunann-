@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Check, FileText, Trash2, RotateCcw, Clipboard } from 'lucide-react';
 import { Player } from '../types';
+import { createUniqueId } from '../constants';
 import { parseLineupText } from '../utils/parseLineupText';
 
 interface Props {
@@ -99,17 +100,30 @@ export const LineupImportModal: React.FC<Props> = ({ isOpen, onClose, onImport, 
     setPreviewData(prev => prev.filter((_, idx) => idx !== index));
   };
 
-  const separatePlayers = (data: Partial<Player>[]) => {
+  const separatePlayers = (data: Partial<Player>[], existingIds?: Set<string>) => {
     const lineupPlayers: Player[] = [];
     const benchPlayers: Player[] = [];
     let importedPitcher: Player | undefined = undefined;
+    const seen = existingIds ? new Set(existingIds) : new Set<string>();
+
+    const nextUniqueId = (candidate: string | undefined, prefix: string) => {
+      const trimmed = typeof candidate === 'string' ? candidate.trim() : '';
+      if (trimmed && !seen.has(trimmed)) {
+        seen.add(trimmed);
+        return trimmed;
+      }
+      let id = createUniqueId(prefix);
+      while (seen.has(id)) id = createUniqueId(prefix);
+      seen.add(id);
+      return id;
+    };
 
     const nonPitchers = data.filter(p => p.position !== 'P' && p.position !== 'SP' && !(p as any).isBench);
 
     data.forEach((p, index) => {
       const isB = (p as any).isBench || p.position === 'BN' || p.position === '0B' || p.position?.toUpperCase() === 'BENCH' || p.position === '板凳';
       const playerObj: Player = {
-        id: p.id || Math.random().toString(36).substring(2, 9),
+        id: nextUniqueId(p.id, isB ? 'b' : 'p'),
         name: p.name || `Player ${index + 1}`,
         number: p.number || '00',
         stat: p.stat || (p as any).avg || '.000',
@@ -150,7 +164,8 @@ export const LineupImportModal: React.FC<Props> = ({ isOpen, onClose, onImport, 
   };
 
   const handleImportAppend = () => {
-    const { lineupPlayers, benchPlayers, importedPitcher } = separatePlayers(previewData);
+    const existingIds = new Set(localCurrentPlayers.map(p => p.id).filter(Boolean));
+    const { lineupPlayers, benchPlayers, importedPitcher } = separatePlayers(previewData, existingIds);
     onImport([...localCurrentPlayers, ...lineupPlayers], benchPlayers, importedPitcher);
     setPreviewData([]);
     setText('');
@@ -319,7 +334,7 @@ export const LineupImportModal: React.FC<Props> = ({ isOpen, onClose, onImport, 
                       const isSelected = selectedPlayerIds.includes(p.id);
                       return (
                         <tr 
-                          key={p.id || idx} 
+                          key={`${p.id || 'cur'}-${idx}`} 
                           className={`hover:bg-slate-800/40 transition-colors ${isSelected ? 'bg-blue-900/30' : ''}`}
                         >
                           <td className="px-2 py-1.5 text-center shrink-0">

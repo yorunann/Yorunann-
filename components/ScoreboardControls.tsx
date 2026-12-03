@@ -4,6 +4,7 @@ import { PitcherLineupSubModal, PitcherCandidate } from './PitcherLineupSubModal
 
 import React, { useRef, useEffect, useState } from 'react';
 import { GameState, ActionType, Player, Team, PitchInfo, GameMeta } from '../types';
+import { createUniqueId, deduplicateTeamPlayers } from '../constants';
 import { getPitcherCount } from '../reducer';
 import { Play, Pause, RotateCcw, RotateCw, Eye, EyeOff, User, Trash2, Plus, PenTool, Tv, LayoutTemplate, Square, Image as ImageIcon, RefreshCw, ArrowDown, ArrowUp, GripVertical, Settings, Check, CircleDot, ChevronDown, ChevronUp, ChevronRight, X, Flame, FileSpreadsheet, Smartphone, Pencil, ArrowLeftRight } from 'lucide-react';
 import { ImageCropperModal } from './ImageCropperModal';
@@ -212,32 +213,50 @@ const SortablePlayerRow = ({
       )}
 
       {/* Position Pill - separated cleanly from player click area */}
-      <input 
-        className={`w-9 shrink-0 border rounded px-1 py-0.5 text-center font-bold text-[11px] text-slate-900 bg-white transition-all ${
-          selectedPosId === player.id
-            ? 'ring-2 ring-blue-500 border-blue-500 bg-blue-50'
-            : selectedPosId
-            ? 'border-blue-300 hover:bg-blue-50'
-            : 'border-slate-300 hover:border-slate-400'
-        } ${!isPosEditing ? 'cursor-pointer select-none' : ''}`} 
-        value={player.position || ''} 
-        placeholder="Pos" 
-        title={language === 'zh' ? '單擊交換守位 / 雙擊編輯守位' : 'Click to swap position / Double-click to edit'}
-        onChange={(e) => onUpdate('position', e.target.value)}
-        readOnly={!isPosEditing}
-        onClick={(e) => {
-          e.stopPropagation();
-          onPosClick?.(player.id);
-        }}
-        onDoubleClick={(e) => {
-          e.stopPropagation();
-          onPosDoubleClick?.(player.id);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === 'Escape') onPosBlur?.();
-        }}
-        onBlur={() => onPosBlur?.()}
-      />
+      {isPosEditing ? (
+        <input 
+          autoFocus
+          className="w-9 shrink-0 border rounded px-1 py-0.5 text-center font-bold text-[11px] text-slate-900 bg-white ring-2 ring-indigo-500 border-indigo-500 outline-none"
+          value={player.position || ''} 
+          placeholder="Pos" 
+          onChange={(e) => onUpdate('position', e.target.value)}
+          onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === 'Escape') onPosBlur?.();
+          }}
+          onBlur={() => onPosBlur?.()}
+        />
+      ) : (
+        <div
+          role="button"
+          tabIndex={0}
+          className={`w-9 shrink-0 border rounded px-1 py-0.5 text-center font-bold text-[11px] bg-white transition-all cursor-pointer select-none ${
+            selectedPosId === player.id
+              ? 'ring-2 ring-blue-500 border-blue-500 bg-blue-50 text-slate-900'
+              : selectedPosId
+              ? 'border-blue-300 hover:bg-blue-50 text-slate-900'
+              : 'border-slate-300 hover:border-slate-400 text-slate-900'
+          } ${!player.position ? 'text-slate-400 font-normal' : ''}`}
+          title={language === 'zh' ? '單擊交換守位 / 雙擊編輯守位' : 'Click to swap position / Double-click to edit'}
+          onClick={(e) => {
+            e.stopPropagation();
+            onPosClick?.(player.id);
+          }}
+          onDoubleClick={(e) => {
+            e.stopPropagation();
+            onPosDoubleClick?.(player.id);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              e.stopPropagation();
+              onPosClick?.(player.id);
+            }
+          }}
+        >
+          {player.position || 'Pos'}
+        </div>
+      )}
 
       {/* Right Action Buttons */}
       <div className="flex items-center gap-0.5 shrink-0 pl-0.5 border-l border-slate-200" onClick={(e) => e.stopPropagation()}>
@@ -393,7 +412,7 @@ const InningsAndRHEEditor: React.FC<{ state: GameState, dispatch: React.Dispatch
 
 const TeamEditor: React.FC<{ teamKey: 'home' | 'away', state: GameState, dispatch: React.Dispatch<ActionType>, language?: 'en' | 'zh' | 'ja' }> = ({ teamKey, state, dispatch, language = 'zh' }) => {
   const globalTeam = state[teamKey === 'home' ? 'homeTeam' : 'awayTeam'];
-  const [draft, setDraft] = React.useState<Team>(globalTeam);
+  const [draft, setDraft] = React.useState<Team>(() => deduplicateTeamPlayers(globalTeam));
   const [cropModalOpen, setCropModalOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [tempImageSrc, setTempImageSrc] = useState('');
@@ -538,7 +557,7 @@ const TeamEditor: React.FC<{ teamKey: 'home' | 'away', state: GameState, dispatc
 
   // When global team reset occurs or team config changes externally, sync draft
   React.useEffect(() => {
-    setDraft(globalTeam);
+    setDraft(deduplicateTeamPlayers(globalTeam));
   }, [state.meta.settingsVersion]);
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -598,8 +617,8 @@ const TeamEditor: React.FC<{ teamKey: 'home' | 'away', state: GameState, dispatc
   };
 
   const addLineupPlayer = () => {
-    const newId = Math.random().toString(36).substr(2, 9);
-    setDraft(prev => ({
+    const newId = createUniqueId('p');
+    setDraft(prev => deduplicateTeamPlayers({
       ...prev,
       lineup: [...prev.lineup, { id: newId, name: '', number: '', stat: '', position: '' }]
     }));
@@ -610,8 +629,8 @@ const TeamEditor: React.FC<{ teamKey: 'home' | 'away', state: GameState, dispatc
   };
 
   const addBenchPlayer = () => {
-    const newId = Math.random().toString(36).substr(2, 9);
-    setDraft(prev => ({
+    const newId = createUniqueId('b');
+    setDraft(prev => deduplicateTeamPlayers({
       ...prev,
       bench: [...prev.bench, { id: newId, name: '', number: '', stat: '', position: '' }]
     }));
@@ -1057,12 +1076,12 @@ const TeamEditor: React.FC<{ teamKey: 'home' | 'away', state: GameState, dispatc
         currentPlayers={draft.lineup}
         onImport={(newLineup, newBench, newPitcher) => {
           const updatedBench = newBench !== undefined ? newBench : draft.bench;
-          const newDraft = { 
+          const newDraft = deduplicateTeamPlayers({ 
             ...draft, 
             lineup: newLineup, 
             bench: updatedBench,
             ...(newPitcher ? { pitcher: newPitcher } : {})
-          };
+          });
           setDraft(newDraft);
           dispatch({ type: 'APPLY_TEAM_CONFIG', team: teamKey, config: newDraft });
         }}
