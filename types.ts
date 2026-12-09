@@ -108,6 +108,8 @@ export interface GameClock {
   startedAt: number | null; // epoch ms of the last start; null when paused
 }
 
+export type HrAnimationStyle = 'classic' | 'stadium-flash' | 'launch-arc';
+
 export interface AnimationData {
   type: 'homerun' | '2-run-homer' | '3-run-homer' | 'grand-slam';
   playerName: string;
