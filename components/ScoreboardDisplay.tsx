@@ -6,6 +6,7 @@ import { Diamond } from './Diamond';
 import { Timer, Plus, Minus, GripVertical, ArrowDown, ArrowUp, RotateCcw, Eye, EyeOff } from 'lucide-react';
 import { AutoScalingText } from './AutoScalingText';
 import { AutoCondenseText } from './AutoCondenseText';
+import { HomeRunAnimationOverlay } from './HomeRunAnimationOverlay';
 import {
   DndContext, 
   closestCenter,
@@ -2558,108 +2559,15 @@ export const ScoreboardDisplay = forwardRef<HTMLDivElement, ScoreboardDisplayPro
 
           {/* Broadcast Home Run Animation */}
           {state.animation && (
-            <div 
-              className="absolute inset-0 z-[100] flex items-center justify-center pointer-events-none overflow-hidden bg-black/80 backdrop-blur-sm"
-              style={{ animation: state.animation.isLocked ? 'none' : state.animation.isExiting ? 'fadeOut 0.5s ease-in-out forwards' : 'fadeOut 0.5s ease-in-out 4.5s forwards' }}
-            >
-              <div 
-                className="relative flex flex-col items-center justify-center w-full h-full"
-                style={{ animation: state.animation.isLocked ? 'none' : state.animation.isExiting ? 'outroContainer 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards' : 'outroContainer 0.5s cubic-bezier(0.4, 0, 0.2, 1) 4.5s forwards' }}
-              >
-                <div 
-                  className="absolute rounded-full mix-blend-screen"
-                  style={{
-                    backgroundColor: animTeamColor,
-                    animation: 'expandCircle 1s cubic-bezier(0.1, 0.8, 0.3, 1) forwards'
-                  }}
-                />
-                <div 
-                  className="relative z-10 flex flex-col items-center w-full px-4"
-                  style={{ animation: 'shiftDownBroadcast 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 1.2s forwards' }}
-                >
-                  <div className="absolute bottom-[100%] mb-1 w-full flex justify-center">
-                    <div className="overflow-hidden w-full max-w-xl">
-                      <div 
-                        className="w-full px-4"
-                        style={{ animation: 'revealUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) 1.4s both' }}
-                      >
-                        <AutoScalingText 
-                          text={animTeamName && animPlayerName ? `${animTeamName} | ${animPlayerName}` : (animTeamName || animPlayerName)}
-                          content={
-                            <span className="inline-flex items-center justify-center gap-2.5 text-xl font-bold text-white/90 uppercase tracking-wide">
-                              {animTeamName && <span>{animTeamName}</span>}
-                              {animTeamName && animPlayerName && <span className="opacity-50 font-light shrink-0">|</span>}
-                              {animPlayerName && <span>{animPlayerName}</span>}
-                            </span>
-                          }
-                          align="center"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                  
-                  <div 
-                    className="flex flex-col items-center uppercase tracking-tighter text-center w-full"
-                    style={{
-                      fontFamily: '"LINE Seed JP", sans-serif',
-                      fontWeight: 800,
-                      animation: 'popScale 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) 0.3s both'
-                    }}
-                  >
-                    <div className="w-full max-w-lg px-2">
-                      <AutoScalingText
-                        text={
-                          state.animation.type === 'homerun' ? (language === 'zh' ? '陽春砲' : language === 'ja' ? 'ソロホームラン' : 'HOMERUN!') :
-                          state.animation.type === '2-run-homer' ? (language === 'zh' ? '兩分砲' : language === 'ja' ? '2ランホームラン' : '2-RUN HOMER!') :
-                          state.animation.type === '3-run-homer' ? (language === 'zh' ? '三分砲' : language === 'ja' ? '3ランホームラン' : '3-RUN HOMER!') :
-                          (language === 'zh' ? '滿貫砲' : language === 'ja' ? '満塁ホームラン' : 'GRAND SLAM!')
-                        }
-                        content={
-                          <span className={`text-4xl whitespace-nowrap break-keep leading-none select-none inline-block ${
-                            state.animation.type === 'homerun' ? 'text-white drop-shadow-[0_10px_20px_rgba(0,0,0,0.5)]' :
-                            state.animation.type === '2-run-homer' ? 'text-yellow-200 drop-shadow-[0_10px_20px_rgba(0,0,0,0.5)]' :
-                            state.animation.type === '3-run-homer' ? 'text-orange-400 drop-shadow-[0_10px_20px_rgba(0,0,0,0.5)]' :
-                            'text-transparent bg-clip-text bg-gradient-to-b from-red-600 via-red-500 to-yellow-400 drop-shadow-[0_10px_20px_rgba(0,0,0,0.5)]'
-                          }`}>
-                            {state.animation.type === 'homerun' && (language === 'zh' ? '陽春砲' : language === 'ja' ? 'ソロホームラン' : 'HOMERUN!')}
-                            {state.animation.type === '2-run-homer' && (language === 'zh' ? '兩分砲' : language === 'ja' ? '2ランホームラン' : '2-RUN HOMER!')}
-                            {state.animation.type === '3-run-homer' && (language === 'zh' ? '三分砲' : language === 'ja' ? '3ランホームラン' : '3-RUN HOMER!')}
-                            {state.animation.type === 'grand-slam' && (language === 'zh' ? '滿貫砲' : language === 'ja' ? '満塁ホームラン' : 'GRAND SLAM!')}
-                          </span>
-                        }
-                        align="center"
-                      />
-                    </div>
-                    {(language === 'zh' || language === 'ja') && (
-                      <div className="w-full max-w-xs px-2 mt-1">
-                        <AutoScalingText
-                          text={
-                            state.animation.type === 'homerun' ? 'SOLO HOME RUN' :
-                            state.animation.type === '2-run-homer' ? '2-RUN HOME RUN' :
-                            state.animation.type === '3-run-homer' ? '3-RUN HOME RUN' :
-                            'GRAND SLAM'
-                          }
-                          content={
-                            <span className={`text-lg tracking-widest opacity-90 whitespace-nowrap break-keep select-none inline-block ${
-                              state.animation.type === 'homerun' ? 'text-white' :
-                              state.animation.type === '2-run-homer' ? 'text-yellow-200' :
-                              state.animation.type === '3-run-homer' ? 'text-orange-400' :
-                              'text-transparent bg-clip-text bg-gradient-to-b from-red-600 via-red-500 to-yellow-400'
-                            }`}>
-                              {state.animation.type === 'homerun' && 'SOLO HOME RUN'}
-                              {state.animation.type === '2-run-homer' && '2-RUN HOME RUN'}
-                              {state.animation.type === '3-run-homer' && '3-RUN HOME RUN'}
-                              {state.animation.type === 'grand-slam' && 'GRAND SLAM'}
-                            </span>
-                          }
-                          align="center"
-                        />
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
+            <HomeRunAnimationOverlay
+              animation={state.animation}
+              styleVariant="stadium-flash"
+              variant="broadcast"
+              language={language}
+              teamName={animTeamName}
+              playerName={animPlayerName}
+              teamColor={animTeamColor}
+            />
           )}
 
           {/* Top Section (Left Column + Right Column) */}
@@ -3735,111 +3643,15 @@ export const ScoreboardDisplay = forwardRef<HTMLDivElement, ScoreboardDisplayPro
         
         {/* Home Run Animation Overlay (Full Screen for non-broadcast) */}
         {!isDedicatedStatsObsCard && state.displayMode !== 'broadcast' && state.animation && (
-          <div 
-            className="absolute inset-0 z-[100] flex items-center justify-center pointer-events-none overflow-hidden bg-black/70 backdrop-blur-md"
-            style={{ animation: state.animation.isLocked ? 'none' : state.animation.isExiting ? 'fadeOut 0.5s ease-in-out forwards' : 'fadeOut 0.5s ease-in-out 4.5s forwards' }}
-          >
-            <div 
-              className="relative flex flex-col items-center justify-center w-full h-full"
-              style={{ animation: state.animation.isLocked ? 'none' : state.animation.isExiting ? 'outroContainer 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards' : 'outroContainer 0.5s cubic-bezier(0.4, 0, 0.2, 1) 4.5s forwards' }}
-            >
-              {/* Expanding circle */}
-              <div 
-                key={`bubble-local-${state.animation.bubbleKey || 0}`}
-                className="absolute rounded-full mix-blend-screen"
-                style={{
-                  backgroundColor: animTeamColor,
-                  animation: 'expandCircle 1s cubic-bezier(0.1, 0.8, 0.3, 1) forwards'
-                }}
-              />
-              
-              <div 
-                className="relative z-10 flex flex-col items-center w-full max-w-4xl px-6"
-                style={{ animation: 'shiftDownFullscreen 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 1.2s forwards' }}
-              >
-                <div className="absolute bottom-[100%] mb-2 w-full flex justify-center">
-                  <div className="overflow-hidden w-full">
-                    <div 
-                      className="w-full px-4"
-                      style={{ animation: 'revealUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) 1.4s both' }}
-                    >
-                      <AutoScalingText 
-                        text={animTeamName && animPlayerName ? `${animTeamName} | ${animPlayerName}` : (animTeamName || animPlayerName)}
-                        content={
-                          <span className="inline-flex items-center justify-center gap-4 text-3xl md:text-5xl font-bold text-white/90 uppercase tracking-wide">
-                            {animTeamName && <span>{animTeamName}</span>}
-                            {animTeamName && animPlayerName && <span className="opacity-50 font-light shrink-0">|</span>}
-                            {animPlayerName && <span>{animPlayerName}</span>}
-                          </span>
-                        }
-                        align="center"
-                      />
-                    </div>
-                  </div>
-                </div>
-                
-                <div 
-                  className="flex flex-col items-center uppercase tracking-tighter text-center w-full"
-                  style={{
-                    fontFamily: '"LINE Seed JP", sans-serif',
-                    fontWeight: 800,
-                    animation: 'popScale 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) 0.3s both'
-                  }}
-                >
-                  <div className="w-full max-w-5xl px-4">
-                    <AutoScalingText
-                      text={
-                        state.animation.type === 'homerun' ? (language === 'zh' ? '陽春砲' : language === 'ja' ? 'ソロホームラン' : 'HOMERUN!') :
-                        state.animation.type === '2-run-homer' ? (language === 'zh' ? '兩分砲' : language === 'ja' ? '2ランホームラン' : '2-RUN HOMER!') :
-                        state.animation.type === '3-run-homer' ? (language === 'zh' ? '三分砲' : language === 'ja' ? '3ランホームラン' : '3-RUN HOMER!') :
-                        (language === 'zh' ? '滿貫砲' : language === 'ja' ? '満塁ホームラン' : 'GRAND SLAM!')
-                      }
-                      content={
-                        <span className={`text-6xl sm:text-8xl md:text-[10rem] xl:text-[12rem] whitespace-nowrap break-keep leading-none select-none inline-block ${
-                          state.animation.type === 'homerun' ? 'text-white drop-shadow-[0_20px_40px_rgba(0,0,0,0.5)]' :
-                          state.animation.type === '2-run-homer' ? 'text-yellow-200 drop-shadow-[0_20px_40px_rgba(0,0,0,0.5)]' :
-                          state.animation.type === '3-run-homer' ? 'text-orange-400 drop-shadow-[0_20px_40px_rgba(0,0,0,0.5)]' :
-                          'text-transparent bg-clip-text bg-gradient-to-b from-red-600 via-red-500 to-yellow-400 drop-shadow-[0_20px_40px_rgba(0,0,0,0.5)]'
-                        }`}>
-                          {state.animation.type === 'homerun' && (language === 'zh' ? '陽春砲' : language === 'ja' ? 'ソロホームラン' : 'HOMERUN!')}
-                          {state.animation.type === '2-run-homer' && (language === 'zh' ? '兩分砲' : language === 'ja' ? '2ランホームラン' : '2-RUN HOMER!')}
-                          {state.animation.type === '3-run-homer' && (language === 'zh' ? '三分砲' : language === 'ja' ? '3ランホームラン' : '3-RUN HOMER!')}
-                          {state.animation.type === 'grand-slam' && (language === 'zh' ? '滿貫砲' : language === 'ja' ? '満塁ホームラン' : 'GRAND SLAM!')}
-                        </span>
-                      }
-                      align="center"
-                    />
-                  </div>
-                  {(language === 'zh' || language === 'ja') && (
-                    <div className="w-full max-w-2xl px-4 mt-2 md:mt-4">
-                      <AutoScalingText
-                        text={
-                          state.animation.type === 'homerun' ? 'SOLO HOME RUN' :
-                          state.animation.type === '2-run-homer' ? '2-RUN HOME RUN' :
-                          state.animation.type === '3-run-homer' ? '3-RUN HOME RUN' :
-                          'GRAND SLAM'
-                        }
-                        content={
-                          <span className={`text-2xl sm:text-3xl md:text-5xl tracking-widest opacity-90 whitespace-nowrap break-keep select-none inline-block ${
-                            state.animation.type === 'homerun' ? 'text-white' :
-                            state.animation.type === '2-run-homer' ? 'text-yellow-200' :
-                            state.animation.type === '3-run-homer' ? 'text-orange-400' :
-                            'text-transparent bg-clip-text bg-gradient-to-b from-red-600 via-red-500 to-yellow-400'
-                          }`}>
-                            {state.animation.type === 'homerun' && 'SOLO HOME RUN'}
-                            {state.animation.type === '2-run-homer' && '2-RUN HOME RUN'}
-                            {state.animation.type === '3-run-homer' && '3-RUN HOME RUN'}
-                            {state.animation.type === 'grand-slam' && 'GRAND SLAM'}
-                          </span>
-                        }
-                        align="center"
-                      />
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
+          <HomeRunAnimationOverlay
+            animation={state.animation}
+            styleVariant="launch-arc"
+            variant="fullscreen"
+            language={language}
+            teamName={animTeamName}
+            playerName={animPlayerName}
+            teamColor={animTeamColor}
+          />
         )}
 
         <style>{`

@@ -119,6 +119,8 @@ export interface GameMeta {
   originalBaseballMode?: boolean;
 }
 
+export type HrAnimationStyle = 'classic' | 'stadium-flash' | 'launch-arc';
+
 export interface AnimationData {
   type: 'homerun' | '2-run-homer' | '3-run-homer' | 'grand-slam';
   playerName: string;

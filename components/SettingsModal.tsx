@@ -31,7 +31,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onConsoleLanguageChange,
   onScoreboardLanguageChange,
   originalBaseballMode = false,
-  onToggleOriginalBaseballMode
+  onToggleOriginalBaseballMode,
 }) => {
   if (!isOpen) return null;
 
@@ -49,7 +49,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 10 }}
           transition={{ duration: 0.2 }}
-          className="bg-white rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden flex flex-col max-h-[90vh] border border-slate-200"
+          className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh] border border-slate-200"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Modal Header */}
@@ -71,6 +71,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
           {/* Modal Content */}
           <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-5">
+
             {/* Language Settings Section */}
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
               <div className="flex items-center gap-2 pb-2 border-b border-slate-200">
@@ -124,8 +125,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         }`}
                       >
                         <div className="flex items-center justify-between">
-                          <span className="font-bold text-xs sm:text-sm">{opt.label}</span>
-                          {isSelected && <Check className="w-3.5 h-3.5 text-white" />}
+                          <span className="font-bold text-xs sm:text-sm whitespace-nowrap shrink-0">{opt.label}</span>
+                          {isSelected && <Check className="w-3.5 h-3.5 text-white shrink-0" />}
                         </div>
                         <span className={`text-[10px] truncate ${isSelected ? 'text-blue-100' : 'text-slate-400'}`}>
                           {opt.sub}
@@ -165,8 +166,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         }`}
                       >
                         <div className="flex items-center justify-between">
-                          <span className="font-bold text-xs sm:text-sm">{opt.label}</span>
-                          {isSelected && <Check className="w-3.5 h-3.5 text-white" />}
+                          <span className="font-bold text-xs sm:text-sm whitespace-nowrap shrink-0">{opt.label}</span>
+                          {isSelected && <Check className="w-3.5 h-3.5 text-white shrink-0" />}
                         </div>
                         <span className={`text-[10px] truncate ${isSelected ? 'text-amber-100' : 'text-slate-400'}`}>
                           {opt.sub}
@@ -178,8 +179,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {/* Informative Tip */}
-              <div className="bg-amber-50/70 border border-amber-200/70 rounded-lg p-2.5 text-[11px] text-amber-900 flex items-start gap-2">
-                <span className="shrink-0 text-amber-600 font-bold">💡</span>
+              <div className="bg-amber-50/70 border border-amber-200/70 rounded-lg p-2.5 text-[11px] text-amber-900">
                 <p className="leading-relaxed">
                   {currentConsoleLang === 'en'
                     ? 'Tip: You can comfortably operate in English or Traditional Chinese while broadcasting the Scoreboard in Japanese or English!'
@@ -206,9 +206,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           ? '原始棒球模式'
                           : 'リアル野球モード'}
                       </h4>
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${
-                        originalBaseballMode ? 'bg-amber-600 text-white' : 'bg-slate-200 text-slate-600'
+                      <span className={`text-xs font-semibold ${
+                        originalBaseballMode ? 'text-amber-700' : 'text-slate-500'
                       }`}>
+                        ·{' '}
                         {originalBaseballMode
                           ? (currentConsoleLang === 'en' ? 'Active' : currentConsoleLang === 'zh' ? '已開啟' : 'ON')
                           : (currentConsoleLang === 'en' ? 'Default Auto' : currentConsoleLang === 'zh' ? '預設自動推進' : '自動進塁')}
@@ -249,7 +250,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <div className="px-5 py-3 border-t bg-slate-50 flex justify-end items-center shrink-0">
             <button
               onClick={onClose}
-              className="px-5 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-sm font-semibold shadow-sm transition-colors cursor-pointer"
+              className="px-5 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-sm font-semibold shadow-sm transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               {currentConsoleLang === 'en' ? 'Done' : currentConsoleLang === 'zh' ? '完成' : '完了'}
             </button>
