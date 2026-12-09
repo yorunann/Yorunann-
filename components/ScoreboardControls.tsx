@@ -937,7 +937,8 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
         type: animationType,
         playerName,
         teamName: team.name,
-        teamColor: team.color
+        teamColor: team.color,
+        bases: [...state.bases] as [boolean, boolean, boolean],
       }
     });
     dispatch({ type: 'HOME_RUN' });

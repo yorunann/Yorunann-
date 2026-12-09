@@ -50,6 +50,74 @@ const getHrLabels = (type: AnimationData['type'], language: 'en' | 'zh' | 'ja') 
   return { mainTitle, subTitle };
 };
 
+const getBrightDiamondColor = (color: string): string => {
+  const trimmed = (color || '').trim();
+  const hexMatch = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(trimmed);
+  if (!hexMatch) return trimmed || '#60a5fa';
+
+  let hex = hexMatch[1];
+  if (hex.length === 3) {
+    hex = hex
+      .split('')
+      .map((ch) => ch + ch)
+      .join('');
+  }
+
+  const r = parseInt(hex.slice(0, 2), 16);
+  const g = parseInt(hex.slice(2, 4), 16);
+  const b = parseInt(hex.slice(4, 6), 16);
+
+  // Perceived brightness (0..1)
+  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  if (lum >= 0.45) return `#${hex}`;
+
+  // Convert RGB -> HSL to preserve team hue while lifting lightness for dark colors
+  const rn = r / 255;
+  const gn = g / 255;
+  const bn = b / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  let h = 0;
+  let s = 0;
+  let l = (max + min) / 2;
+
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    if (max === rn) h = (gn - bn) / d + (gn < bn ? 6 : 0);
+    else if (max === gn) h = (bn - rn) / d + 2;
+    else h = (rn - gn) / d + 4;
+    h /= 6;
+  }
+
+  if (s < 0.08) {
+    // Near-black / charcoal teams -> crisp luminous silver
+    l = Math.max(l, 0.76);
+  } else {
+    s = Math.min(0.9, Math.max(s, 0.72));
+    l = Math.min(0.74, Math.max(l, 0.62 + (0.45 - lum) * 0.16));
+  }
+
+  const hue2rgb = (p: number, q: number, t: number) => {
+    let tt = t;
+    if (tt < 0) tt += 1;
+    if (tt > 1) tt -= 1;
+    if (tt < 1 / 6) return p + (q - p) * 6 * tt;
+    if (tt < 1 / 2) return q;
+    if (tt < 2 / 3) return p + (q - p) * (2 / 3 - tt) * 6;
+    return p;
+  };
+
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+  const rOut = Math.round(hue2rgb(p, q, h + 1 / 3) * 255);
+  const gOut = Math.round(hue2rgb(p, q, h) * 255);
+  const bOut = Math.round(hue2rgb(p, q, h - 1 / 3) * 255);
+
+  const toHex = (n: number) => Math.max(0, Math.min(255, n)).toString(16).padStart(2, '0');
+  return `#${toHex(rOut)}${toHex(gOut)}${toHex(bOut)}`;
+};
+
 export const HomeRunAnimationOverlay: React.FC<HomeRunAnimationOverlayProps> = ({
   animation,
   styleVariant = 'launch-arc',
@@ -63,6 +131,7 @@ export const HomeRunAnimationOverlay: React.FC<HomeRunAnimationOverlayProps> = (
   const isBroadcast = variant === 'broadcast';
   const isPreview = variant === 'preview';
   const safeColor = teamColor || '#3b82f6';
+  const brightDiamondColor = getBrightDiamondColor(safeColor);
   const { mainTitle, subTitle } = getHrLabels(animation.type, language);
 
   const outerAnimStyle = animation.isLocked
@@ -156,33 +225,47 @@ export const HomeRunAnimationOverlay: React.FC<HomeRunAnimationOverlayProps> = (
       }
       /* Style 3: Launch Arc & Diamond Fireworks */
       @keyframes hrArcPathDraw {
-        0% { stroke-dashoffset: 360; opacity: 0.2; }
-        45% { opacity: 1; }
-        100% { stroke-dashoffset: 0; opacity: 0.35; }
+        0% { stroke-dashoffset: 360; opacity: 0.35; }
+        35% { opacity: 1; }
+        100% { stroke-dashoffset: 0; opacity: 1; }
       }
-      @keyframes hrDiamondShockwave {
-        0% { transform: rotate(45deg) scale(0.25); opacity: 0.9; }
-        70% { opacity: 0.5; }
-        100% { transform: rotate(45deg) scale(2.4); opacity: 0; }
+      @keyframes hrArcDimAfterBase {
+        0% { opacity: 1; }
+        100% { opacity: 0.3; }
+      }
+      @keyframes hrBaseDiamondBurst {
+        0% { transform: rotate(45deg) scale(0.18); opacity: 0; }
+        24% { opacity: 0.56; }
+        70% { opacity: 0.36; }
+        100% { transform: rotate(45deg) scale(1.85); opacity: 0; }
+      }
+      @keyframes hrBaseCenterFlash {
+        0% { transform: rotate(45deg) scale(0.3); opacity: 0; }
+        25% { transform: rotate(45deg) scale(1.25); opacity: 0.6; }
+        100% { transform: rotate(45deg) scale(0.5); opacity: 0; }
+      }
+      @keyframes hrDiamondShockwaveHold {
+        0% { transform: rotate(45deg) scale(0.25); opacity: 0; }
+        20% { opacity: 0.92; }
+        100% { transform: rotate(45deg) scale(2.2); opacity: 0.55; }
+      }
+      @keyframes hrDiamondBreathe {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.4; }
       }
       @keyframes hrSparkRayOut {
         0% { transform: rotate(var(--ray-deg)) translateY(0) scaleY(0.2); opacity: 0; }
         22% { opacity: 1; }
         100% { transform: rotate(var(--ray-deg)) translateY(var(--ray-dist)) scaleY(1); opacity: 0; }
       }
-      @keyframes hrDiamondPulse {
-        0% { transform: rotate(45deg) scale(0.75); opacity: 0; }
-        40% { transform: rotate(45deg) scale(1.06); opacity: 0.22; }
-        100% { transform: rotate(45deg) scale(1); opacity: 0.14; }
+      @keyframes hrDiamondPulseHold {
+        0% { transform: rotate(45deg) scale(0.7); opacity: 0; }
+        100% { transform: rotate(45deg) scale(1); opacity: 0.22; }
       }
       @keyframes hrStampPop {
         0% { transform: scale(1.65); opacity: 0; }
         65% { transform: scale(0.96); opacity: 1; }
         100% { transform: scale(1); opacity: 1; }
-      }
-      @keyframes hrMetaRise {
-        0% { transform: translateY(14px); opacity: 0; }
-        100% { transform: translateY(0); opacity: 1; }
       }
       @media (prefers-reduced-motion: reduce) {
         .hr-anim-root * {
@@ -391,6 +474,40 @@ export const HomeRunAnimationOverlay: React.FC<HomeRunAnimationOverlayProps> = (
     const bubbleKey = animation.bubbleKey || 0;
     const sparkAngles = [25, 85, 145, 205, 265, 325];
     const sparkDist = isBroadcast ? '-54px' : isPreview ? '-78px' : '-200px';
+    const baseSparkAngles = [45, 135, 225, 315];
+    const baseSparkDist = isBroadcast ? '-28px' : isPreview ? '-44px' : '-108px';
+
+    const rawBases: [boolean, boolean, boolean] =
+      animation.bases ??
+      (animation.type === 'grand-slam'
+        ? [true, true, true]
+        : animation.type === '3-run-homer'
+        ? [true, true, false]
+        : animation.type === '2-run-homer'
+        ? [true, false, false]
+        : [false, false, false]);
+
+    // Screen-relative positions: 1B Right, 2B Top, 3B Left
+    const baseScreenPositions: Record<0 | 1 | 2, { left: string; top: string }> = {
+      0: { left: '76%', top: '53%' },
+      1: { left: '50%', top: '23%' },
+      2: { left: '24%', top: '53%' },
+    };
+
+    const occupiedBaseIndices = ([0, 1, 2] as const).filter((idx) => rawBases[idx]);
+    const baseCount = occupiedBaseIndices.length;
+    const arcDuration = 0.78;
+    const beatStep = 0.22;
+    // Start 1st mini-firework at 0.3s from arc start, matching Solo HR big firework timing
+    const soloFinaleStart = 0.3;
+    const firstBaseStart = soloFinaleStart;
+    const baseStagger = beatStep;
+    const baseBurstDuration = 0.65;
+    const finaleStart =
+      baseCount === 0 ? soloFinaleStart : firstBaseStart + baseCount * beatStep;
+    const arcDimStart = Math.max(arcDuration, finaleStart);
+    const shiftStart = finaleStart + 0.9;
+    const revealStart = finaleStart + 1.1;
 
     return (
       <div
@@ -410,24 +527,13 @@ export const HomeRunAnimationOverlay: React.FC<HomeRunAnimationOverlayProps> = (
           className="relative flex flex-col items-center justify-center w-full h-full overflow-hidden"
           style={{ animation: containerOutroStyle }}
         >
-          {/* Background Baseball Diamond Crest */}
-          <div
-            key={`diamond-${bubbleKey}`}
-            className={`absolute border border-amber-300/60 pointer-events-none ${
-              isBroadcast ? 'w-16 h-16' : isPreview ? 'w-24 h-24' : 'w-64 h-64 md:w-80 md:h-80'
-            }`}
-            style={{
-              boxShadow: `0 0 36px ${safeColor}66`,
-              animation: 'hrDiamondPulse 1.1s cubic-bezier(0.16, 1, 0.3, 1) 0.3s both',
-            }}
-          />
-
-          {/* SVG Parabolic Flight Trajectory Arc */}
+          {/* SVG Parabolic Flight Trajectory Arc (stays bright during arc & base bursts, dims when finale starts) */}
           <svg
             key={`arc-${bubbleKey}`}
             viewBox="0 0 320 120"
             preserveAspectRatio="none"
             className="absolute inset-0 w-full h-full pointer-events-none"
+            style={{ animation: `hrArcDimAfterBase 0.45s ease-out ${arcDimStart}s both` }}
           >
             <defs>
               <linearGradient id={`hrArcGrad-${variant}-${bubbleKey}`} x1="0%" y1="100%" x2="100%" y2="0%">
@@ -443,29 +549,112 @@ export const HomeRunAnimationOverlay: React.FC<HomeRunAnimationOverlayProps> = (
               strokeWidth={isCompact ? '2.5' : '3'}
               strokeLinecap="round"
               strokeDasharray="360"
-              style={{ animation: 'hrArcPathDraw 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards' }}
+              style={{ animation: `hrArcPathDraw ${arcDuration}s cubic-bezier(0.16, 1, 0.3, 1) forwards` }}
             />
           </svg>
 
-          {/* Thin Diamond Fireworks + Fewer Radial Sparks */}
+          {/* Occupied-Base Single-Layer Mini-Diamond Fireworks (1B Right -> 2B Top -> 3B Left) */}
+          {baseCount > 0 && (
+            <div key={`base-bursts-${bubbleKey}`} className="absolute inset-0 pointer-events-none opacity-75">
+              {occupiedBaseIndices.map((baseIdx, orderIdx) => {
+                const pos = baseScreenPositions[baseIdx];
+                const delay = firstBaseStart + orderIdx * baseStagger;
+                return (
+                  <div
+                    key={`base-fw-${baseIdx}`}
+                    className="absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center"
+                    style={{ left: pos.left, top: pos.top }}
+                  >
+                    {/* Base Flash Core */}
+                    <div
+                      className={`absolute ${isBroadcast ? 'w-1.5 h-1.5' : isPreview ? 'w-2 h-2' : 'w-2.5 h-2.5'}`}
+                      style={{
+                        backgroundColor: '#fde047',
+                        boxShadow: `0 0 14px ${safeColor}`,
+                        animation: `hrBaseCenterFlash ${baseBurstDuration * 0.7}s cubic-bezier(0.16, 1, 0.3, 1) ${delay}s both`,
+                      }}
+                    />
+                    {/* Single Thin Diamond Burst */}
+                    <div
+                      className={`absolute border ${
+                        isBroadcast ? 'w-9 h-9' : isPreview ? 'w-12 h-12' : 'w-28 h-28 md:w-32 md:h-32'
+                      }`}
+                      style={{
+                        borderColor: 'rgba(253, 224, 71, 0.85)',
+                        animation: `hrBaseDiamondBurst ${baseBurstDuration}s cubic-bezier(0.16, 1, 0.3, 1) ${delay}s both`,
+                      }}
+                    />
+                    {/* 4 Corner Sparks */}
+                    {baseSparkAngles.map((deg, sIdx) => (
+                      <div
+                        key={`base-spark-${baseIdx}-${sIdx}`}
+                        className={`absolute origin-bottom rounded-full opacity-75 ${
+                          isBroadcast ? 'w-[1.5px] h-2' : isPreview ? 'w-[1.5px] h-3' : 'w-[2px] h-6'
+                        }`}
+                        style={
+                          {
+                            background: sIdx % 2 === 0 ? '#fde047' : safeColor,
+                            '--ray-deg': `${deg}deg`,
+                            '--ray-dist': baseSparkDist,
+                            animation: `hrSparkRayOut ${baseBurstDuration * 0.95}s cubic-bezier(0.16, 1, 0.3, 1) ${delay + 0.04}s both`,
+                          } as React.CSSProperties
+                        }
+                      />
+                    ))}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Background Baseball Diamond Crest (freezes scale cleanly, breathes in opacity until reset) */}
+          <div
+            className="absolute inset-0 flex items-center justify-center pointer-events-none"
+            style={{ animation: `hrDiamondBreathe 2.6s ease-in-out ${finaleStart + 0.85}s infinite` }}
+          >
+            <div
+              key={`diamond-${bubbleKey}`}
+              className={`border border-amber-300/60 pointer-events-none ${
+                isBroadcast ? 'w-16 h-16' : isPreview ? 'w-24 h-24' : 'w-64 h-64 md:w-80 md:h-80'
+              }`}
+              style={{
+                boxShadow: `0 0 36px ${brightDiamondColor}66`,
+                animation: `hrDiamondPulseHold 0.62s cubic-bezier(0.16, 1, 0.3, 1) ${finaleStart}s both`,
+              }}
+            />
+          </div>
+
+          {/* Big Final Double-Diamond Fireworks (expand, freeze size before text shift/reveal, and breathe in brightness) */}
           <div
             key={`burst-${bubbleKey}`}
             className="absolute inset-0 flex items-center justify-center pointer-events-none"
           >
             <div
-              className={`absolute border ${isBroadcast ? 'w-14 h-14' : isPreview ? 'w-20 h-20' : 'w-48 h-48'}`}
-              style={{
-                borderColor: 'rgba(253, 224, 71, 0.75)',
-                animation: 'hrDiamondShockwave 1.15s cubic-bezier(0.16, 1, 0.3, 1) 0.32s both',
-              }}
-            />
+              className="absolute inset-0 flex items-center justify-center"
+              style={{ animation: `hrDiamondBreathe 2.4s ease-in-out ${finaleStart + 0.8}s infinite` }}
+            >
+              <div
+                className={`border ${isBroadcast ? 'w-14 h-14' : isPreview ? 'w-20 h-20' : 'w-48 h-48'}`}
+                style={{
+                  borderColor: 'rgba(253, 224, 71, 0.85)',
+                  boxShadow: '0 0 18px rgba(253, 224, 71, 0.25)',
+                  animation: `hrDiamondShockwaveHold 0.62s cubic-bezier(0.16, 1, 0.3, 1) ${finaleStart}s both`,
+                }}
+              />
+            </div>
             <div
-              className={`absolute border ${isBroadcast ? 'w-10 h-10' : isPreview ? 'w-14 h-14' : 'w-36 h-36'}`}
-              style={{
-                borderColor: safeColor,
-                animation: 'hrDiamondShockwave 1.15s cubic-bezier(0.16, 1, 0.3, 1) 0.46s both',
-              }}
-            />
+              className="absolute inset-0 flex items-center justify-center"
+              style={{ animation: `hrDiamondBreathe 2.4s ease-in-out ${finaleStart + 1.2}s infinite` }}
+            >
+              <div
+                className={`border ${isBroadcast ? 'w-10 h-10' : isPreview ? 'w-14 h-14' : 'w-36 h-36'}`}
+                style={{
+                  borderColor: brightDiamondColor,
+                  boxShadow: `0 0 22px ${brightDiamondColor}55`,
+                  animation: `hrDiamondShockwaveHold 0.62s cubic-bezier(0.16, 1, 0.3, 1) ${finaleStart + 0.08}s both`,
+                }}
+              />
+            </div>
             {sparkAngles.map((deg, idx) => (
               <div
                 key={`spark-${idx}`}
@@ -477,7 +666,7 @@ export const HomeRunAnimationOverlay: React.FC<HomeRunAnimationOverlayProps> = (
                     background: idx % 2 === 0 ? '#fde047' : safeColor,
                     '--ray-deg': `${deg}deg`,
                     '--ray-dist': sparkDist,
-                    animation: `hrSparkRayOut 0.95s cubic-bezier(0.16, 1, 0.3, 1) ${0.32 + (idx % 3) * 0.06}s both`,
+                    animation: `hrSparkRayOut 0.95s cubic-bezier(0.16, 1, 0.3, 1) ${finaleStart + (idx % 3) * 0.06}s both`,
                   } as React.CSSProperties
                 }
               />
@@ -491,18 +680,18 @@ export const HomeRunAnimationOverlay: React.FC<HomeRunAnimationOverlayProps> = (
             }`}
             style={{
               animation: isBroadcast
-                ? 'hrShiftDownBroadcast 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 1.2s forwards'
+                ? `hrShiftDownBroadcast 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) ${shiftStart}s forwards`
                 : isPreview
-                ? 'hrShiftDownPreview 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 1.2s forwards'
-                : 'hrShiftDownFullscreen 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 1.2s forwards',
+                ? `hrShiftDownPreview 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) ${shiftStart}s forwards`
+                : `hrShiftDownFullscreen 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) ${shiftStart}s forwards`,
             }}
           >
-            {/* Team & Player Reveal Line (matches original classic beat: shifts at 1.2s, reveals at 1.4s) */}
+            {/* Team & Player Reveal Line (waits one beat after headline, matching classic) */}
             <div className={`absolute bottom-[100%] ${isBroadcast ? 'mb-1' : 'mb-2'} w-full flex justify-center`}>
               <div className={`overflow-hidden w-full ${isBroadcast ? 'max-w-xl' : ''}`}>
                 <div
                   className="w-full px-4"
-                  style={{ animation: 'hrRevealUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) 1.4s both' }}
+                  style={{ animation: `hrRevealUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) ${revealStart}s both` }}
                 >
                   <AutoScalingText
                     text={teamName && playerName ? `${teamName} | ${playerName}` : teamName || playerName}
@@ -535,7 +724,7 @@ export const HomeRunAnimationOverlay: React.FC<HomeRunAnimationOverlayProps> = (
               style={{
                 fontFamily: '"LINE Seed JP", sans-serif',
                 fontWeight: 900,
-                animation: 'hrStampPop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 0.25s both',
+                animation: `hrStampPop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) ${finaleStart}s both`,
               }}
             >
               <div className="w-full">

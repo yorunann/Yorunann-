@@ -115,6 +115,7 @@ export interface AnimationData {
   playerName: string;
   teamName: string;
   teamColor: string;
+  bases?: [boolean, boolean, boolean];
   bubbleKey?: number;
   isLocked?: boolean;
   isExiting?: boolean;
