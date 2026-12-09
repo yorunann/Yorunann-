@@ -1008,6 +1008,7 @@ export const ScoreboardDisplay = forwardRef<HTMLDivElement, ScoreboardDisplayPro
                               playerName: pName,
                               teamName: team.name,
                               teamColor: team.color,
+                              bases: [...state.bases] as [boolean, boolean, boolean],
                               isLocked: false, 
                               isExiting: false 
                             } 
