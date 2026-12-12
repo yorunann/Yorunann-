@@ -280,6 +280,7 @@ export type ActionType =
   | { type: 'TOGGLE_ADJUSTMENT_MODE' }
   | { type: 'FULL_RESET' }
   | { type: 'UNDO' }
+  | { type: 'REDO' }
   | { type: 'REPLACE_STATE'; state: GameState }
   | { type: 'TRIGGER_HR_BUBBLE' }
   | { type: 'LOCK_HR_ANIMATION' }

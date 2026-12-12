@@ -648,7 +648,8 @@ export const ScoreboardDisplay = forwardRef<HTMLDivElement, ScoreboardDisplayPro
   const kColor = kPitchingIsHome ? state.homeTeam.color : state.awayTeam.color;
   // Game time limit: always on the venue scoreboard; on OBS / broadcast only when enabled for broadcast.
   const showGameClockOnBroadcast = state.meta.broadcastShowGameClock ?? true;
-  const showGameClockHere = !isObsMode || showGameClockOnBroadcast;
+  // The eye toggle hides the clock on every scoreboard output (preview, display window, OBS); controls keep showing it.
+  const showGameClockHere = showGameClockOnBroadcast;
   const [showUmpireControls, setShowUmpireControls] = useState(false);
   const umpireTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ignoreUmpireClickRef = useRef(false);

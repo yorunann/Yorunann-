@@ -18,8 +18,8 @@ const T = {
   start: { zh: '開始', en: 'Start', ja: '開始' },
   pause: { zh: '暫停', en: 'Pause', ja: '一時停止' },
   reset: { zh: '重設為設定時長', en: 'Reset to full duration', ja: 'リセット' },
-  obsShown: { zh: '轉播字卡 / OBS：顯示中（點擊隱藏）', en: 'Broadcast / OBS: shown (click to hide)', ja: '中継 / OBS：表示中' },
-  obsHidden: { zh: '轉播字卡 / OBS：已隱藏（點擊顯示）', en: 'Broadcast / OBS: hidden (click to show)', ja: '中継 / OBS：非表示' },
+  obsShown: { zh: '計分板 / OBS 顯示中（點擊隱藏）', en: 'Shown on scoreboard / OBS (click to hide)', ja: 'スコアボード / OBS：表示中' },
+  obsHidden: { zh: '計分板 / OBS 已隱藏（點擊顯示）', en: 'Hidden on scoreboard / OBS (click to show)', ja: 'スコアボード / OBS：非表示' },
   disable: { zh: '關閉比賽時間', en: 'Turn off game clock', ja: '試合時間をオフ' },
 } as const;
 

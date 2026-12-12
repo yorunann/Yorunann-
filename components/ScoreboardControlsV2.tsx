@@ -6,6 +6,7 @@ import {
   Plus, 
   Minus, 
   RotateCcw, 
+  RotateCw,
   Users, 
   Table2, 
   Tv, 
@@ -555,13 +556,24 @@ export const ScoreboardControlsV2: React.FC<ScoreboardControlsV2Props> = ({
                 <span className="text-xs font-bold text-slate-300">
                   {language === 'en' ? 'Quick Outcome' : language === 'zh' ? '打席快速結算' : 'クイック判定'}
                 </span>
-                <button
-                  onClick={() => dispatch({ type: 'UNDO' })}
-                  className="flex items-center gap-1 text-xs font-bold text-slate-400 hover:text-white bg-slate-700/60 hover:bg-slate-700 px-2.5 py-1 rounded-lg transition-colors active:scale-95"
-                >
-                  <RotateCcw size={13} />
-                  <span>{language === 'zh' ? '復原' : 'Undo'}</span>
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={() => dispatch({ type: 'UNDO' })}
+                    className="flex items-center gap-1 text-xs font-bold text-slate-400 hover:text-white bg-slate-700/60 hover:bg-slate-700 px-2.5 py-1 rounded-lg transition-colors active:scale-95"
+                    title={language === 'zh' ? '復原 (Ctrl+Z)' : 'Undo (Ctrl+Z)'}
+                  >
+                    <RotateCcw size={13} />
+                    <span>{language === 'zh' ? '復原' : 'Undo'}</span>
+                  </button>
+                  <button
+                    onClick={() => dispatch({ type: 'REDO' })}
+                    className="flex items-center gap-1 text-xs font-bold text-slate-400 hover:text-white bg-slate-700/60 hover:bg-slate-700 px-2.5 py-1 rounded-lg transition-colors active:scale-95"
+                    title={language === 'zh' ? '重做 (Ctrl+Y)' : 'Redo (Ctrl+Y)'}
+                  >
+                    <RotateCw size={13} />
+                    <span>{language === 'zh' ? '重做' : 'Redo'}</span>
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-4 sm:grid-cols-7 gap-1.5">

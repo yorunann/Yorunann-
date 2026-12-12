@@ -88,10 +88,22 @@ export const useShortcuts = (
 
       if (e.repeat) return; // Ignore continuous input
 
-      // Hardcoded Ctrl+Z or Cmd+Z for Undo
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+      // Hardcoded Ctrl+Z or Cmd+Z (without Shift) for Undo
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         dispatch({ type: 'UNDO' });
+        return;
+      }
+
+      // Hardcoded Ctrl+Y / Cmd+Y or Ctrl+Shift+Z / Cmd+Shift+Z for Redo
+      if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) {
+        e.preventDefault();
+        dispatch({ type: 'REDO' });
+        return;
+      }
+
+      // Avoid triggering single-key shortcuts when modifier keys are held
+      if (e.ctrlKey || e.metaKey || e.altKey) {
         return;
       }
 

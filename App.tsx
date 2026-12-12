@@ -121,6 +121,7 @@ export const App: React.FC = () => {
     peerBroadcastState(stateRef.current, newLang);
   };
   const [history, setHistory] = useState<GameState[]>([]);
+  const [redoHistory, setRedoHistory] = useState<GameState[]>([]);
   const [controlPanelWidth, setControlPanelWidth] = useState(33.33); // percentage
   const [localDisplayMode, setLocalDisplayMode] = useState<GameState['displayMode'] | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -637,9 +638,22 @@ export const App: React.FC = () => {
       if (history.length > 0) {
         const previousState = history[history.length - 1];
         setHistory(prev => prev.slice(0, -1));
+        setRedoHistory(prev => [...prev.slice(-49), state]);
         isLocalAction.current = true;
         // The game clock runs in real time; undoing a play must not rewind or restart it.
         dispatch({ type: 'REPLACE_STATE', state: { ...previousState, gameClock: state.gameClock } });
+      }
+      return;
+    }
+
+    if (action.type === 'REDO') {
+      if (redoHistory.length > 0) {
+        const nextState = redoHistory[redoHistory.length - 1];
+        setRedoHistory(prev => prev.slice(0, -1));
+        setHistory(prev => [...prev.slice(-49), state]);
+        isLocalAction.current = true;
+        // Same as UNDO: keep the live game clock instead of the snapshot's.
+        dispatch({ type: 'REPLACE_STATE', state: { ...nextState, gameClock: state.gameClock } });
       }
       return;
     }
@@ -648,6 +662,7 @@ export const App: React.FC = () => {
     const ignoredActions = ['DECREMENT_TIMER', 'SET_TIMER', 'TOGGLE_TIMER', 'SET_ANIMATION', 'REPLACE_STATE', 'GAME_CLOCK'];
     if (!ignoredActions.includes(action.type)) {
       setHistory(prev => [...prev.slice(-49), state]);
+      setRedoHistory([]);
     }
 
     isLocalAction.current = true;
@@ -1252,7 +1267,7 @@ export const App: React.FC = () => {
        {/* Footer */}
        <footer className="bg-slate-900 text-slate-500 text-[10px] text-center p-1 border-t border-slate-800 flex flex-col sm:flex-row justify-center items-center gap-1 z-50 relative">
           <span>Made by Yorunann &amp; Good9tTo9t</span>
-          <span className="text-slate-600 ml-2">v3.8.0</span>
+          <span className="text-slate-600 ml-2">v3.9.0</span>
        </footer>
 
         <ShortcutSettingsModal
