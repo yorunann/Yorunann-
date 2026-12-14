@@ -373,7 +373,7 @@ export const HomeRunAnimationOverlay: React.FC<HomeRunAnimationOverlayProps> = (
               <div
                 className="relative flex flex-col items-center text-center uppercase tracking-tight"
                 style={{
-                  fontFamily: '"LINE Seed JP", sans-serif',
+                  fontFamily: '"LINE Seed JP", "Noto Sans TC", "Inter", sans-serif',
                   fontWeight: 900,
                   transform: 'skewX(12deg)',
                 }}
@@ -722,7 +722,7 @@ export const HomeRunAnimationOverlay: React.FC<HomeRunAnimationOverlayProps> = (
             <div
               className="flex flex-col items-center uppercase tracking-tighter text-center w-full"
               style={{
-                fontFamily: '"LINE Seed JP", sans-serif',
+                fontFamily: '"LINE Seed JP", "Noto Sans TC", "Inter", sans-serif',
                 fontWeight: 900,
                 animation: `hrStampPop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) ${finaleStart}s both`,
               }}
@@ -834,7 +834,7 @@ export const HomeRunAnimationOverlay: React.FC<HomeRunAnimationOverlayProps> = (
           <div
             className="flex flex-col items-center uppercase tracking-tighter text-center w-full"
             style={{
-              fontFamily: '"LINE Seed JP", sans-serif',
+              fontFamily: '"LINE Seed JP", "Noto Sans TC", "Inter", sans-serif',
               fontWeight: 800,
               animation: 'hrPopScale 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) 0.3s both',
             }}

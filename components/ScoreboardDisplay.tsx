@@ -945,11 +945,6 @@ export const ScoreboardDisplay = forwardRef<HTMLDivElement, ScoreboardDisplayPro
                         )}
                       </AnimatePresence>
                    </div>
-                   {isAwayVisible && isAwayNameSettled && (awayRole === 'AT BAT' ? state?.showPlayerStat : state.showCount) && (
-                     <span className="text-2xl sm:text-3xl lg:text-4xl font-display text-yellow-500 leading-none shrink-0 ml-1">
-                       {awayPlayer.stat}
-                     </span>
-                   )}
                 </div>
             </div>
           </div>
@@ -1196,11 +1191,6 @@ export const ScoreboardDisplay = forwardRef<HTMLDivElement, ScoreboardDisplayPro
                         )}
                       </AnimatePresence>
                    </div>
-                   {isHomeVisible && isHomeNameSettled && (homeRole === 'AT BAT' ? state?.showPlayerStat : state.showCount) && (
-                     <span className="text-2xl sm:text-3xl lg:text-4xl font-display text-yellow-500 leading-none shrink-0 mr-1">
-                       {homePlayer.stat}
-                     </span>
-                   )}
                 </div>
             </div>
           </div>
@@ -1404,11 +1394,6 @@ export const ScoreboardDisplay = forwardRef<HTMLDivElement, ScoreboardDisplayPro
                                 <span>{state.isTop ? (language === 'zh' ? '打擊' : language === 'ja' ? '打撃' : 'AT BAT') : (language === 'zh' ? '投球' : language === 'ja' ? '投球' : 'PITCHING')}</span>
                                 <span className="text-white/40">· {state.awayTeam.name}</span>
                             </span>
-                            {(state.isTop ? (state?.showPlayerStat ?? true) : (state.showCount ?? true)) && (
-                                <span className="text-sm sm:text-base font-mono text-yellow-400 font-black shrink-0 ml-1">
-                                    {state.isTop ? `AVG: ${awayBatter.stat || '.000'}` : `P: ${getPitcherCount(awayPitcher)}`}
-                                </span>
-                            )}
                         </div>
 
                         {/* Middle: Player Name & Number */}
@@ -1510,11 +1495,6 @@ export const ScoreboardDisplay = forwardRef<HTMLDivElement, ScoreboardDisplayPro
                                 <span>{!state.isTop ? (language === 'zh' ? '打擊' : language === 'ja' ? '打撃' : 'AT BAT') : (language === 'zh' ? '投球' : language === 'ja' ? '投球' : 'PITCHING')}</span>
                                 <span className="text-white/40">· {state.homeTeam.name}</span>
                             </span>
-                            {(!state.isTop ? (state?.showPlayerStat ?? true) : (state.showCount ?? true)) && (
-                                <span className="text-sm sm:text-base font-mono text-yellow-400 font-black shrink-0 ml-1">
-                                    {!state.isTop ? `AVG: ${homeBatter.stat || '.000'}` : `P: ${getPitcherCount(homePitcher)}`}
-                                </span>
-                            )}
                         </div>
 
                         {/* Middle: Player Name & Number */}

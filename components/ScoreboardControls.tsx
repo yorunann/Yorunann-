@@ -2064,22 +2064,8 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
                   </button>
                  </div>
 
-                {/* Show/Hide Player Stat Toggle */}
+                {/* Show/Hide Batter & Pitcher Toggle */}
                 <div className="grid grid-cols-2 gap-2">
-                  <button 
-                    className={`flex items-center justify-center space-x-2 px-3 py-2 rounded border text-sm transition-colors ${state.showPlayerStat ? 'bg-blue-100 border-blue-300 text-blue-800' : 'bg-white border-gray-300 text-gray-500'}`}
-                    onClick={() => dispatch({type: 'TOGGLE_VISIBILITY', field: 'showPlayerStat'})}
-                  >
-                     {state.showPlayerStat ? <Eye size={14} /> : <EyeOff size={14} />}
-                     <span>{language === 'en' ? 'Hide Stats' : language === 'zh' ? '隱藏數據' : '成績非表示'}</span>
-                  </button>
-                  <button 
-                    className={`flex items-center justify-center space-x-2 px-3 py-2 rounded border text-sm transition-colors ${state.showCount ? 'bg-blue-100 border-blue-300 text-blue-800' : 'bg-white border-gray-300 text-gray-500'}`}
-                    onClick={() => dispatch({type: 'TOGGLE_VISIBILITY', field: 'showCount'})}
-                  >
-                     {state.showCount ? <Eye size={14} /> : <EyeOff size={14} />}
-                     <span>{language === 'en' ? 'Hide Pitch Count' : language === 'zh' ? '隱藏投球數' : '球数非表示'}</span>
-                  </button>
                   <button 
                     className={`flex items-center justify-center space-x-2 px-3 py-2 rounded border text-sm transition-colors ${state.showBatterInfo ? 'bg-blue-100 border-blue-300 text-blue-800' : 'bg-white border-gray-300 text-gray-500'}`}
                     onClick={() => dispatch({type: 'TOGGLE_VISIBILITY', field: 'showBatterInfo'})}

@@ -319,8 +319,8 @@ export type ActionType =
   | { type: 'ADJUST_PLAYER_SCORE'; team: 'home' | 'away'; index: number; field: 'rbi' | 'runs'; amount: number }
   | { type: 'CLEAR_ALL_AT_BATS' }
   | { type: 'UPDATE_META'; field: keyof GameMeta; value: any }
-  | { type: 'TOGGLE_VISIBILITY'; field: 'showPlayerStat' | 'showBatterInfo' | 'showPitcherInfo' | 'showPitchInfo' | 'showCount' | 'showTimer' | 'isAdjustmentMode' }
-  | { type: 'SET_VISIBILITY'; field: 'showPlayerStat' | 'showBatterInfo' | 'showPitcherInfo' | 'showPitchInfo' | 'showCount' | 'showTimer'; value: boolean }
+  | { type: 'TOGGLE_VISIBILITY'; field: 'showBatterInfo' | 'showPitcherInfo' | 'showPitchInfo' | 'showTimer' | 'isAdjustmentMode' }
+  | { type: 'SET_VISIBILITY'; field: 'showBatterInfo' | 'showPitcherInfo' | 'showPitchInfo' | 'showTimer'; value: boolean }
   | { type: 'SET_DISPLAY_MODE'; mode: 'default' | 'lineup' | 'rhe' | 'broadcast' }
   | { type: 'TOGGLE_DISPLAY_MODE' }
   | { type: 'TOGGLE_LINEUP_MODE' }

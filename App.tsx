@@ -97,6 +97,16 @@ export const App: React.FC = () => {
   const [state, dispatch] = useReducer(reducer, INITIAL_STATE, getInitialState);
   const displayRef = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    if (typeof document !== 'undefined' && document.fonts && typeof document.fonts.load === 'function') {
+      const sample = 'HOMERUN!23SOLOGRANSLM陽春兩分三分滿貫砲ソロホームラン満塁';
+      void document.fonts.load('900 64px "LINE Seed JP"', sample);
+      void document.fonts.load('800 64px "LINE Seed JP"', sample);
+      void document.fonts.load('700 32px "LINE Seed JP"', sample);
+      void document.fonts.load('900 64px "Noto Sans TC"', sample);
+    }
+  }, []);
+
   const [isShortcutModalOpen, setIsShortcutModalOpen] = useState(false);
   const [isToolbarExpanded, setIsToolbarExpanded] = useState(false);
   const [isUserGuideModalOpen, setIsUserGuideModalOpen] = useState(false);

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { 
   X, Save, FileText, Download, Upload, Printer, Copy, Check, 
-  Edit2, Trash2, Plus, Minus, Calendar, Trophy, ChevronRight, ChevronLeft,
+  Edit2, Trash2, Plus, Minus, Calendar, Trophy, ChevronRight, ChevronLeft, ChevronDown, ChevronUp,
   Share2, RotateCcw, History, User, ListOrdered, Sparkles, CheckCircle2,
   Search, CornerDownLeft, FileSpreadsheet, AlertTriangle, Layers, Filter, ArrowRightLeft
 } from 'lucide-react';
@@ -2111,6 +2111,31 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
                     <div className="grid grid-cols-1 gap-2.5">
                       {filteredPbp.map((pa, idx) => {
                         const isTop = pa.isTop;
+                        const prevPa = idx > 0 ? filteredPbp[idx - 1] : null;
+                        const showInningBanner = selectedInningFilter === 'all' && (
+                          !prevPa || prevPa.inning !== pa.inning || prevPa.isTop !== pa.isTop
+                        );
+                        const bannerTeamName = isTop ? state.awayTeam.name : state.homeTeam.name;
+                        const bannerTeamColor = isTop ? state.awayTeam.color : state.homeTeam.color;
+
+                        const inningBanner = showInningBanner ? (
+                          <div
+                            key={`banner-${pa.inning}-${isTop ? 'top' : 'bot'}-${idx}`}
+                            className={`flex items-center justify-between px-3.5 py-2 rounded-xl bg-slate-900/95 border border-slate-700/80 shadow-sm ${idx > 0 ? 'mt-2' : ''}`}
+                          >
+                            <div className="flex items-center gap-2.5 text-xs sm:text-sm font-black">
+                              <span className={`px-2 py-0.5 rounded-md text-xs font-black flex items-center gap-1 ${
+                                isTop ? 'bg-blue-950/90 text-blue-300 border border-blue-800/60' : 'bg-indigo-950/90 text-indigo-300 border border-indigo-800/60'
+                              }`}>
+                                <span>{isTop ? '▲' : '▼'}</span>
+                                <span>{language === 'en' ? `${isTop ? 'Top' : 'Bot'} ${pa.inning}` : `第 ${pa.inning} 局${isTop ? '上' : '下'}`}</span>
+                              </span>
+                              <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: bannerTeamColor }} />
+                              <span className="text-white tracking-wide">{bannerTeamName}</span>
+                              <span className="text-slate-400 font-bold text-xs">{language === 'en' ? 'Batting' : '攻擊'}</span>
+                            </div>
+                          </div>
+                        ) : null;
 
                         // Render distinct compact card for Player Substitution records
                         if (pa.recordType === 'sub' && pa.subDetail) {
@@ -2120,23 +2145,107 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
                           const subBadgeText = isPitcherSub ? '換投' : sd.subType === 'pinch_hit' ? '代打/替換' : '球員調度';
 
                           return (
+                            <React.Fragment key={`${pa.id || 'sub'}-${idx}`}>
+                              {inningBanner}
+                              <div className="rounded-2xl p-3 sm:px-4 sm:py-3 border shadow-sm transition-all bg-slate-900/55 border-slate-800/90 hover:border-slate-700">
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="px-2 py-0.5 rounded-lg font-bold text-[11px] flex items-center gap-1 border bg-slate-800/90 text-slate-300 border-slate-700">
+                                      <ArrowRightLeft size={11} />
+                                      <span>{subBadgeText}</span>
+                                    </span>
+
+                                    <span className={`px-2 py-0.5 rounded-lg font-bold text-[11px] flex items-center gap-1 ${
+                                      isTop ? 'bg-blue-950/70 text-blue-300/90 border border-blue-900/60' : 'bg-indigo-950/70 text-indigo-300/90 border border-indigo-900/60'
+                                    }`}>
+                                      <span>{isTop ? '▲' : '▼'}</span>
+                                      <span>{pa.inning} 局{isTop ? '上' : '下'}</span>
+                                    </span>
+
+                                    <span className="px-2 py-0.5 rounded-lg bg-slate-900 text-slate-400 border border-slate-800 font-bold text-[11px]">
+                                      {pa.outs} 出局
+                                    </span>
+
+                                    <div className="flex items-center gap-1.5 font-bold">
+                                      <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: subTeamColor }} />
+                                      <span className="text-slate-200">{sd.teamName}</span>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex items-center gap-2.5 text-slate-400 font-mono text-[11px]">
+                                    <span className="bg-slate-900 px-2 py-0.5 rounded border border-slate-800 text-slate-300">
+                                      比分 {state.awayTeam.name} {pa.awayScore} - {pa.homeScore} {state.homeTeam.name}
+                                    </span>
+                                    {pa.timestamp && (
+                                      <span className="hidden sm:inline text-slate-500">
+                                        {new Date(pa.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                      </span>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        dispatch({ type: 'DELETE_PLAY_BY_PLAY_RECORD', id: pa.id });
+                                      }}
+                                      className="text-slate-500 hover:text-rose-400 transition-colors p-1 rounded hover:bg-slate-800 cursor-pointer"
+                                      title="刪除此球員更換紀錄"
+                                    >
+                                      <X size={13} />
+                                    </button>
+                                  </div>
+                                </div>
+
+                                <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+                                  {sd.orderIndex && (
+                                    <span className="bg-slate-800/80 text-slate-300 text-[11px] font-bold px-2 py-0.5 rounded font-mono border border-slate-700/80">
+                                      第 {sd.orderIndex} 棒 {sd.position ? `(${sd.position})` : ''}
+                                    </span>
+                                  )}
+                                  {sd.outgoingName ? (
+                                    <>
+                                      <span className="px-2 py-0.5 rounded-lg bg-slate-900/90 border border-slate-800 text-slate-400 font-bold">
+                                        <span className="font-mono text-slate-500 mr-1">#{sd.outgoingNumber || '--'}</span>
+                                        {sd.outgoingName}
+                                      </span>
+                                      <span className="text-slate-500 font-black">➔</span>
+                                    </>
+                                  ) : null}
+                                  <span className="px-2.5 py-0.5 rounded-lg border font-bold bg-slate-800/90 border-slate-700 text-slate-100">
+                                    <span className="font-mono text-slate-400 mr-1">#{sd.incomingNumber || '--'}</span>
+                                    {sd.incomingName}
+                                  </span>
+                                </div>
+                              </div>
+                            </React.Fragment>
+                          );
+                        }
+
+                        const battingColor = isTop ? state.awayTeam.color : state.homeTeam.color;
+                        const pitchingColor = isTop ? state.homeTeam.color : state.awayTeam.color;
+
+                        // Diamond base representation
+                        const base1 = pa.bases[0];
+                        const base2 = pa.bases[1];
+                        const base3 = pa.bases[2];
+
+                        const hasEvents = Boolean(pa.eventsDuringPa && pa.eventsDuringPa.length > 0);
+                        const hasMovements = Boolean(pa.runnerMovements && pa.runnerMovements.length > 0);
+                        const isExpanded = Boolean(expandedPaIds[pa.id]);
+
+                        return (
+                          <React.Fragment key={`${pa.id || 'pa'}-${idx}`}>
+                            {inningBanner}
                             <div
-                              key={`${pa.id || 'sub'}-${idx}`}
-                              className={`rounded-2xl p-3 sm:px-4 sm:py-3 border shadow-md transition-all ${
-                                isPitcherSub
-                                  ? 'bg-sky-950/35 border-sky-700/50 hover:border-sky-500/70'
-                                  : 'bg-amber-950/30 border-amber-700/50 hover:border-amber-500/70'
-                              }`}
+                              onClick={() => {
+                                setExpandedPaIds(prev => ({ ...prev, [pa.id]: !prev[pa.id] }));
+                              }}
+                              className="bg-slate-950/85 border border-slate-800 rounded-2xl p-3 sm:p-4 shadow-lg transition-all cursor-pointer hover:border-slate-600/90 hover:bg-slate-900/75"
                             >
-                              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <span className={`px-2 py-0.5 rounded-lg font-black text-[11px] flex items-center gap-1 border ${
-                                    isPitcherSub
-                                      ? 'bg-sky-500/20 text-sky-300 border-sky-400/40'
-                                      : 'bg-amber-500/20 text-amber-300 border-amber-400/40'
-                                  }`}>
-                                    <ArrowRightLeft size={11} />
-                                    <span>{subBadgeText}</span>
+                              {/* Card Header */}
+                              <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-800/80 text-xs">
+                                <div className="flex items-center gap-2">
+                                  <span className="px-2 py-0.5 rounded-lg bg-slate-800 text-slate-300 font-mono font-bold text-[11px] border border-slate-700">
+                                    PA #{pa.paNumber}
                                   </span>
 
                                   <span className={`px-2 py-0.5 rounded-lg font-bold text-[11px] flex items-center gap-1 ${
@@ -2146,13 +2255,9 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
                                     <span>{pa.inning} 局{isTop ? '上' : '下'}</span>
                                   </span>
 
-                                  <span className="px-2 py-0.5 rounded-lg bg-slate-900 text-slate-300 border border-slate-700/70 font-bold text-[11px]">
-                                    {pa.outs} 出局
-                                  </span>
-
                                   <div className="flex items-center gap-1.5 font-bold">
-                                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: subTeamColor }} />
-                                    <span className="text-white">{sd.teamName}</span>
+                                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: battingColor }} />
+                                    <span className="text-white">{pa.battingTeamName}</span>
                                   </div>
                                 </div>
 
@@ -2165,6 +2270,9 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
                                       {new Date(pa.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                     </span>
                                   )}
+                                  <span className="text-slate-500 flex items-center" title={isExpanded ? '收合詳細數據' : '展開投手與詳細數據'}>
+                                    {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                                  </span>
                                   <button
                                     type="button"
                                     onClick={(e) => {
@@ -2172,205 +2280,117 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
                                       dispatch({ type: 'DELETE_PLAY_BY_PLAY_RECORD', id: pa.id });
                                     }}
                                     className="text-slate-500 hover:text-rose-400 transition-colors p-1 rounded hover:bg-slate-800 cursor-pointer"
-                                    title="刪除此球員更換紀錄"
+                                    title="刪除此打席紀錄"
                                   >
                                     <X size={13} />
                                   </button>
                                 </div>
                               </div>
 
-                              <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs sm:text-sm">
-                                {sd.orderIndex && (
-                                  <span className="bg-slate-800 text-slate-200 text-[11px] font-bold px-2 py-0.5 rounded font-mono border border-slate-700">
-                                    第 {sd.orderIndex} 棒 {sd.position ? `(${sd.position})` : ''}
-                                  </span>
-                                )}
-                                {sd.outgoingName ? (
-                                  <>
-                                    <span className="text-slate-400 text-xs">退場</span>
-                                    <span className="px-2 py-0.5 rounded-lg bg-slate-900/90 border border-slate-700 text-slate-300 font-bold">
-                                      <span className="font-mono text-slate-400 mr-1">#{sd.outgoingNumber || '--'}</span>
-                                      {sd.outgoingName}
+                              {/* Card Body Grid */}
+                              <div className="grid grid-cols-2 sm:grid-cols-12 gap-3 pt-3 items-center">
+                                
+                                {/* 1. Batter Info (第O棒 above aligned larger Batter Name) */}
+                                <div className="sm:col-span-4 min-w-0 flex flex-col justify-center">
+                                  <div className="text-[11px] text-slate-400 font-bold tracking-wide leading-tight mb-0.5">
+                                    {language === 'en' ? `Order #${pa.batterOrder}` : `第 ${pa.batterOrder} 棒`}
+                                  </div>
+                                  <div className="flex items-baseline gap-1.5 min-w-0">
+                                    <span className="text-white font-black text-base sm:text-lg leading-tight truncate">
+                                      {pa.batterName}
                                     </span>
-                                    <span className="text-slate-500 font-black">➔</span>
-                                  </>
-                                ) : null}
-                                <span className={`text-xs font-bold ${isPitcherSub ? 'text-sky-300' : 'text-amber-300'}`}>登場</span>
-                                <span className={`px-2.5 py-0.5 rounded-lg border font-black ${
-                                  isPitcherSub
-                                    ? 'bg-sky-900/50 border-sky-500/50 text-sky-100'
-                                    : 'bg-amber-900/50 border-amber-500/50 text-amber-100'
-                                }`}>
-                                  <span className="font-mono opacity-80 mr-1">#{sd.incomingNumber || '--'}</span>
-                                  {sd.incomingName}
-                                </span>
-                              </div>
-                            </div>
-                          );
-                        }
-
-                        const battingColor = isTop ? state.awayTeam.color : state.homeTeam.color;
-                        const pitchingColor = isTop ? state.homeTeam.color : state.awayTeam.color;
-
-                        // Diamond base representation
-                        const base1 = pa.bases[0];
-                        const base2 = pa.bases[1];
-                        const base3 = pa.bases[2];
-                        const runnerCount = [base1, base2, base3].filter(Boolean).length;
-                        const baseText = runnerCount === 0 
-                          ? '無人在壘' 
-                          : runnerCount === 3 
-                            ? '滿壘' 
-                            : [base1 ? '一壘' : null, base2 ? '二壘' : null, base3 ? '三壘' : null].filter(Boolean).join('、') + '有人';
-
-                        const hasEvents = Boolean(pa.eventsDuringPa && pa.eventsDuringPa.length > 0);
-                        const hasMovements = Boolean(pa.runnerMovements && pa.runnerMovements.length > 0);
-                        const hasDetails = hasEvents || hasMovements;
-                        const isExpanded = Boolean(expandedPaIds[pa.id]);
-
-                        return (
-                          <div
-                            key={`${pa.id || 'pa'}-${idx}`}
-                            onClick={() => {
-                              if (hasDetails) {
-                                setExpandedPaIds(prev => ({ ...prev, [pa.id]: !prev[pa.id] }));
-                              }
-                            }}
-                            className={`bg-slate-950/85 border border-slate-800 rounded-2xl p-3 sm:p-4 shadow-lg transition-all ${
-                              hasDetails 
-                                ? 'cursor-pointer hover:border-amber-500/40 hover:bg-slate-900/80' 
-                                : 'hover:border-slate-700/90 hover:bg-slate-900/60'
-                            }`}
-                          >
-                            {/* Card Header */}
-                            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-800/80 text-xs">
-                              <div className="flex items-center gap-2">
-                                <span className="px-2 py-0.5 rounded-lg bg-slate-800 text-slate-300 font-mono font-bold text-[11px] border border-slate-700">
-                                  PA #{pa.paNumber}
-                                </span>
-
-                                <span className={`px-2 py-0.5 rounded-lg font-bold text-[11px] flex items-center gap-1 ${
-                                  isTop ? 'bg-blue-950 text-blue-300 border border-blue-800/60' : 'bg-indigo-950 text-indigo-300 border border-indigo-800/60'
-                                }`}>
-                                  <span>{isTop ? '▲' : '▼'}</span>
-                                  <span>{pa.inning} 局{isTop ? '上' : '下'}</span>
-                                </span>
-
-                                <div className="flex items-center gap-1.5 font-bold">
-                                  <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: battingColor }} />
-                                  <span className="text-white">{pa.battingTeamName}</span>
-                                  <span className="text-slate-500 text-[10px]">進攻</span>
-                                </div>
-                              </div>
-
-                              <div className="flex items-center gap-3 text-slate-400 font-mono text-[11px]">
-                                <span className="bg-slate-900 px-2 py-0.5 rounded border border-slate-800 text-slate-300">
-                                  比分 {state.awayTeam.name} {pa.awayScore} - {pa.homeScore} {state.homeTeam.name}
-                                </span>
-                                {pa.timestamp && (
-                                  <span className="hidden sm:inline text-slate-500">
-                                    {new Date(pa.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                                  </span>
-                                )}
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    dispatch({ type: 'DELETE_PLAY_BY_PLAY_RECORD', id: pa.id });
-                                  }}
-                                  className="text-slate-500 hover:text-rose-400 transition-colors p-1 rounded hover:bg-slate-800 cursor-pointer"
-                                  title="刪除此打席紀錄"
-                                >
-                                  <X size={13} />
-                                </button>
-                              </div>
-                            </div>
-
-                            {/* Card Body Grid */}
-                            <div className="grid grid-cols-2 sm:grid-cols-12 gap-3 pt-3 items-center">
-                              
-                              {/* 1. Batter Info */}
-                              <div className="sm:col-span-3 space-y-0.5">
-                                <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">
-                                  打者 (Batter)
-                                </div>
-                                <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span className="bg-slate-800 text-slate-300 text-[10px] font-bold px-1.5 py-0.2 rounded font-mono">
-                                    第 {pa.batterOrder} 棒
-                                  </span>
-                                  <span className="text-white font-bold text-sm">
-                                    {pa.batterName}
-                                  </span>
-                                  <span className="text-slate-400 font-mono text-xs">
-                                    #{pa.batterNumber}
-                                  </span>
-                                </div>
-                              </div>
-
-                              {/* 2. Pitcher Info */}
-                              <div className="sm:col-span-2 space-y-0.5">
-                                <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider flex items-center gap-1">
-                                  <span>投手 (Pitcher)</span>
-                                  <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: pitchingColor }} />
-                                </div>
-                                <div className="flex items-center gap-1 text-slate-200 font-bold text-sm">
-                                  <span>{pa.pitcherName}</span>
-                                  <span className="text-slate-400 font-mono text-xs">#{pa.pitcherNumber}</span>
-                                </div>
-                              </div>
-
-                              {/* 3. Outs Situation */}
-                              <div className="sm:col-span-2 space-y-0.5">
-                                <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">
-                                  當下出局數
-                                </div>
-                                <div className="flex items-center gap-1.5">
-                                  <span className={`px-2 py-0.5 rounded-lg text-xs font-bold border ${
-                                    pa.outs === 0 
-                                      ? 'bg-slate-800/80 text-slate-300 border-slate-700' 
-                                      : pa.outs === 1 
-                                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/50' 
-                                        : 'bg-rose-500/20 text-rose-300 border-rose-500/50'
-                                  }`}>
-                                    {pa.outs} 出局
-                                  </span>
-                                  {/* Circles */}
-                                  <div className="flex items-center gap-1">
-                                    <span className={`w-2 h-2 rounded-full ${pa.outs >= 1 ? 'bg-rose-500' : 'bg-slate-700'}`} />
-                                    <span className={`w-2 h-2 rounded-full ${pa.outs >= 2 ? 'bg-rose-500' : 'bg-slate-700'}`} />
+                                    <span className="text-slate-400 font-mono text-xs sm:text-sm font-bold shrink-0">
+                                      #{pa.batterNumber}
+                                    </span>
                                   </div>
                                 </div>
-                              </div>
 
-                              {/* 4. Runners on Base Situation with Mini Diamond & Event Badge */}
-                              <div className="sm:col-span-2 space-y-0.5">
-                                <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">
-                                  幾壘有人
+                                {/* 2. Outcome Result Badge (Next to Batter) */}
+                                <div className="sm:col-span-3 flex flex-col items-end sm:items-start justify-center">
+                                  <div className="text-[11px] text-slate-400 font-bold tracking-wide leading-tight mb-1">
+                                    {language === 'en' ? 'Result' : '打席結果'}
+                                  </div>
+                                  <div className="relative inline-flex items-center">
+                                    <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs sm:text-sm font-black border shadow-sm transition-all ${getOutcomeBadgeStyle(pa.result)}`}>
+                                      <span>{pa.result}</span>
+                                    </span>
+                                    {pa.rbi > 0 && (
+                                      <span 
+                                        className="absolute -top-1.5 -right-1.5 min-w-[15px] h-[15px] px-0.5 rounded-[3px] bg-red-600 text-white font-mono font-black text-[9px] leading-none flex items-center justify-center shadow border border-red-300 z-10 select-none pointer-events-none"
+                                        title={`打點: ${pa.rbi}`}
+                                      >
+                                        {pa.rbi}
+                                      </span>
+                                    )}
+                                  </div>
                                 </div>
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  {/* Mini Diamond */}
-                                  <div className="relative w-6 h-6 shrink-0 flex items-center justify-center">
+
+                                {/* 3. Count Lights (3 Strike lights + 4 Ball lights) */}
+                                <div className="sm:col-span-3 flex flex-col items-start justify-center">
+                                  <div className="text-[11px] text-slate-400 font-bold tracking-wide leading-tight mb-1">
+                                    {language === 'en' ? 'Count' : '球數'}
+                                  </div>
+                                  <div className="flex flex-col gap-1.5" title={`${pa.balls}B - ${pa.strikes}S`}>
+                                    {/* 3 Strike Lights */}
+                                    <div className="flex items-center gap-1.5">
+                                      {[0, 1, 2].map(i => (
+                                        <span
+                                          key={`s-${i}`}
+                                          className={`w-2.5 h-2.5 rounded-full border transition-all ${
+                                            i < (pa.strikes ?? 0)
+                                              ? 'bg-yellow-400 border-yellow-200 shadow-[0_0_6px_rgba(250,204,21,0.75)]'
+                                              : 'bg-slate-800 border-slate-700'
+                                          }`}
+                                        />
+                                      ))}
+                                    </div>
+                                    {/* 4 Ball Lights */}
+                                    <div className="flex items-center gap-1.5">
+                                      {[0, 1, 2, 3].map(i => (
+                                        <span
+                                          key={`b-${i}`}
+                                          className={`w-2.5 h-2.5 rounded-full border transition-all ${
+                                            i < (pa.balls ?? 0)
+                                              ? 'bg-emerald-400 border-emerald-200 shadow-[0_0_6px_rgba(52,211,153,0.75)]'
+                                              : 'bg-slate-800 border-slate-700'
+                                          }`}
+                                        />
+                                      ))}
+                                    </div>
+                                  </div>
+                                </div>
+
+                                {/* 4. Diamond & Outs (+ Event Badge) */}
+                                <div className="sm:col-span-2 flex flex-col items-end justify-center gap-1.5">
+                                  {/* Mini Diamond (No 幾壘有人 text) */}
+                                  <div className="relative w-7 h-7 shrink-0 flex items-center justify-center mr-0.5">
                                     {/* 2nd base */}
-                                    <span className={`absolute top-0 w-2 h-2 rotate-45 border ${
+                                    <span className={`absolute top-0 w-2.5 h-2.5 rotate-45 border ${
                                       base2 ? 'bg-amber-400 border-amber-200 ring-1 ring-amber-400/60' : 'bg-slate-800 border-slate-700'
                                     }`} />
                                     {/* 3rd base */}
-                                    <span className={`absolute left-0 w-2 h-2 rotate-45 border ${
+                                    <span className={`absolute left-0 w-2.5 h-2.5 rotate-45 border ${
                                       base3 ? 'bg-amber-400 border-amber-200 ring-1 ring-amber-400/60' : 'bg-slate-800 border-slate-700'
                                     }`} />
                                     {/* 1st base */}
-                                    <span className={`absolute right-0 w-2 h-2 rotate-45 border ${
+                                    <span className={`absolute right-0 w-2.5 h-2.5 rotate-45 border ${
                                       base1 ? 'bg-amber-400 border-amber-200 ring-1 ring-amber-400/60' : 'bg-slate-800 border-slate-700'
                                     }`} />
                                     {/* Home plate */}
                                     <span className="absolute bottom-0 w-1.5 h-1.5 rotate-45 bg-slate-600 border border-slate-500" />
                                   </div>
 
-                                  <div className="flex items-center gap-1.5 flex-wrap">
-                                    <span className={`text-xs font-bold ${runnerCount > 0 ? 'text-amber-300' : 'text-slate-400'}`}>
-                                      {baseText}
-                                    </span>
-                                    {/* Subtle Event Badge right next to 幾壘有人 */}
+                                  {/* Outs Circles + Event Badge */}
+                                  <div className="flex items-center justify-end gap-1.5">
+                                    <div className="flex items-center gap-1.5" title={`${pa.outs} 出局`}>
+                                      <span className={`w-2.5 h-2.5 rounded-full border ${
+                                        pa.outs >= 1 ? 'bg-rose-500 border-rose-300 shadow-[0_0_6px_rgba(244,63,94,0.75)]' : 'bg-slate-800 border-slate-700'
+                                      }`} />
+                                      <span className={`w-2.5 h-2.5 rounded-full border ${
+                                        pa.outs >= 2 ? 'bg-rose-500 border-rose-300 shadow-[0_0_6px_rgba(244,63,94,0.75)]' : 'bg-slate-800 border-slate-700'
+                                      }`} />
+                                    </div>
+
                                     {hasEvents && (
                                       <button
                                         type="button"
@@ -2387,106 +2407,66 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
                                       >
                                         <span className="text-[10px] leading-none">⚡</span>
                                         <span className="scale-95 origin-left">事件</span>
-                                        <span className="text-[8px] opacity-75 font-mono ml-0.5">
-                                          {isExpanded ? '▲' : '▼'}
-                                        </span>
                                       </button>
                                     )}
                                   </div>
                                 </div>
+
                               </div>
 
-                              {/* 5. Count & Events */}
-                              <div className="sm:col-span-3 flex flex-wrap items-center justify-between sm:justify-end gap-2">
-                                {/* Balls & Strikes */}
-                                <div className="space-y-0.5">
-                                  <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider text-right">
-                                    結束球數
+                              {/* Expanded Details Footer: Pitcher Info, Runner Movements & In-PA Events */}
+                              {isExpanded && (
+                                <div className="mt-3 pt-2.5 border-t border-slate-800/70 flex flex-col gap-2 text-xs animate-in fade-in slide-in-from-top-1 duration-150">
+                                  {/* Pitcher Info moved into expanded details */}
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="text-slate-400 font-bold text-[11px]">
+                                      {language === 'en' ? 'Pitcher:' : '投手：'}
+                                    </span>
+                                    <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: pitchingColor }} />
+                                    <span className="text-slate-100 font-bold text-sm">
+                                      {pa.pitcherName}
+                                    </span>
+                                    <span className="text-slate-400 font-mono text-xs">
+                                      #{pa.pitcherNumber}
+                                    </span>
                                   </div>
-                                  <div className="flex items-center gap-1.5 font-mono text-xs font-bold bg-slate-900 px-2 py-0.5 rounded-lg border border-slate-800">
-                                    <span className="text-sky-400">{pa.balls}B</span>
-                                    <span className="text-slate-600">-</span>
-                                    <span className="text-rose-400">{pa.strikes}S</span>
-                                  </div>
-                                </div>
 
-                                {/* Outcome Result Badge */}
-                                <div className="space-y-0.5 text-right">
-                                  <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">
-                                    打席結果
-                                  </div>
-                                  <div className="flex items-center justify-end">
-                                    <div
-                                      onClick={(e) => {
-                                        if (hasDetails) {
-                                          e.stopPropagation();
-                                          setExpandedPaIds(prev => ({ ...prev, [pa.id]: !prev[pa.id] }));
-                                        }
-                                      }}
-                                      title={hasDetails ? (isExpanded ? '點擊收合詳情' : '點擊展開跑者推進與打席詳情') : undefined}
-                                      className={`relative inline-flex items-center ${hasDetails ? 'cursor-pointer' : ''}`}
-                                    >
-                                      <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-black border shadow-sm transition-all ${getOutcomeBadgeStyle(pa.result)} ${hasDetails ? 'hover:brightness-125' : ''}`}>
-                                        <span>{pa.result}</span>
-                                        {hasMovements && (
-                                          <span className="text-[9px] opacity-80 font-mono">
-                                            {isExpanded ? '▲' : '▼'}
-                                          </span>
-                                        )}
+                                  {hasMovements && (
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <span className="text-sky-300 font-bold text-[11px] mr-0.5">
+                                        {language === 'en' ? 'Runners:' : '跑壘推進：'}
                                       </span>
-                                      {pa.rbi > 0 && (
-                                        <span 
-                                          className="absolute -top-1.5 -right-1.5 min-w-[14px] h-[14px] px-0.5 rounded-[3px] bg-red-600 text-white font-mono font-black text-[9px] leading-none flex items-center justify-center shadow border border-red-300 z-10 select-none pointer-events-none"
-                                          title={`打點: ${pa.rbi}`}
-                                        >
-                                          {pa.rbi}
-                                        </span>
-                                      )}
+                                      {pa.runnerMovements!.map((m, mIdx) => {
+                                        const pillTone = m.toBase === 4
+                                          ? 'bg-emerald-950/60 text-emerald-200 border-emerald-500/40'
+                                          : m.toBase === 'out'
+                                            ? 'bg-rose-950/60 text-rose-200 border-rose-500/40'
+                                            : 'bg-sky-950/60 text-sky-200 border-sky-500/40';
+                                        return (
+                                          <span
+                                            key={mIdx}
+                                            className={`inline-flex items-center px-2 py-0.5 rounded-lg border text-[11px] font-bold ${pillTone}`}
+                                          >
+                                            {formatRunnerMovement(m, language)}
+                                          </span>
+                                        );
+                                      })}
                                     </div>
-                                  </div>
+                                  )}
+                                  {hasEvents && (
+                                    <div className="flex items-center gap-2">
+                                      <span className="flex items-center gap-1.5 text-amber-300 font-bold text-[11px] bg-amber-950/40 border border-amber-500/30 px-2.5 py-1 rounded-lg">
+                                        <AlertTriangle size={12} className="text-amber-400 shrink-0" />
+                                        <span className="text-amber-400/90 font-bold">打席內事件：</span>
+                                        <span className="text-amber-100">{pa.eventsDuringPa!.join('、')}</span>
+                                      </span>
+                                    </div>
+                                  )}
                                 </div>
-                              </div>
+                              )}
 
                             </div>
-
-                            {/* Expanded Details Footer: Runner Movements & In-PA Events */}
-                            {hasDetails && isExpanded && (
-                              <div className="mt-2.5 pt-2 border-t border-slate-800/70 flex flex-col gap-2 text-xs animate-in fade-in slide-in-from-top-1 duration-150">
-                                {hasMovements && (
-                                  <div className="flex flex-wrap items-center gap-1.5">
-                                    <span className="text-sky-300 font-bold text-[11px] mr-0.5">
-                                      {language === 'en' ? 'Runners:' : '跑壘推進：'}
-                                    </span>
-                                    {pa.runnerMovements!.map((m, mIdx) => {
-                                      const pillTone = m.toBase === 4
-                                        ? 'bg-emerald-950/60 text-emerald-200 border-emerald-500/40'
-                                        : m.toBase === 'out'
-                                          ? 'bg-rose-950/60 text-rose-200 border-rose-500/40'
-                                          : 'bg-sky-950/60 text-sky-200 border-sky-500/40';
-                                      return (
-                                        <span
-                                          key={mIdx}
-                                          className={`inline-flex items-center px-2 py-0.5 rounded-lg border text-[11px] font-bold ${pillTone}`}
-                                        >
-                                          {formatRunnerMovement(m, language)}
-                                        </span>
-                                      );
-                                    })}
-                                  </div>
-                                )}
-                                {hasEvents && (
-                                  <div className="flex items-center gap-2">
-                                    <span className="flex items-center gap-1.5 text-amber-300 font-bold text-[11px] bg-amber-950/40 border border-amber-500/30 px-2.5 py-1 rounded-lg">
-                                      <AlertTriangle size={12} className="text-amber-400 shrink-0" />
-                                      <span className="text-amber-400/90 font-bold">打席內事件：</span>
-                                      <span className="text-amber-100">{pa.eventsDuringPa!.join('、')}</span>
-                                    </span>
-                                  </div>
-                                )}
-                              </div>
-                            )}
-
-                          </div>
+                          </React.Fragment>
                         );
                       })}
                     </div>

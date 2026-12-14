@@ -197,11 +197,11 @@ export const INITIAL_STATE: GameState = {
   isTimerRunning: false,
   displayMode: 'default',
   animation: null,
-  showPlayerStat: true,
+  showPlayerStat: false,
   showBatterInfo: true,
   showPitcherInfo: true,
   showPitchInfo: true,
-  showCount: true,
+  showCount: false,
   showTimer: true,
   strikeoutAnimationTrigger: 0,
   meta: {
@@ -273,11 +273,11 @@ export const sanitizeGameState = (loadedState: any, fallbackState: GameState = I
     isTimerRunning: typeof loadedState.isTimerRunning === 'boolean' ? loadedState.isTimerRunning : false,
     displayMode: loadedState.displayMode || fallbackState.displayMode,
     animation: null, // Always clear animation on fresh load/sync
-    showPlayerStat: loadedState.showPlayerStat ?? fallbackState.showPlayerStat,
+    showPlayerStat: false,
     showBatterInfo: loadedState.showBatterInfo ?? fallbackState.showBatterInfo,
     showPitcherInfo: loadedState.showPitcherInfo ?? fallbackState.showPitcherInfo,
     showPitchInfo: loadedState.showPitchInfo ?? fallbackState.showPitchInfo,
-    showCount: loadedState.showCount ?? fallbackState.showCount,
+    showCount: false,
     showTimer: loadedState.showTimer ?? fallbackState.showTimer,
     strikeoutAnimationTrigger: loadedState.strikeoutAnimationTrigger ?? fallbackState.strikeoutAnimationTrigger,
     meta: {

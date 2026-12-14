@@ -38,10 +38,29 @@ export const AutoScalingText: React.FC<AutoScalingTextProps> = ({ text, content,
       ro.observe(containerRef.current);
     }
 
+    let isActive = true;
+    const handleFontsLoaded = () => {
+      if (isActive) {
+        updateScale();
+      }
+    };
+
+    const fontSet = typeof document !== 'undefined' ? document.fonts : undefined;
+    if (fontSet) {
+      fontSet.ready.then(handleFontsLoaded);
+      if (typeof fontSet.addEventListener === 'function') {
+        fontSet.addEventListener('loadingdone', handleFontsLoaded);
+      }
+    }
+
     window.addEventListener('resize', updateScale);
     return () => {
+      isActive = false;
       cancelAnimationFrame(rafId);
       if (ro) ro.disconnect();
+      if (fontSet && typeof fontSet.removeEventListener === 'function') {
+        fontSet.removeEventListener('loadingdone', handleFontsLoaded);
+      }
       window.removeEventListener('resize', updateScale);
     };
   }, [text, content, className]);

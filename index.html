@@ -43,9 +43,10 @@
       }
     }
     </script>
+    <link rel="preload" href="/fonts/LINESeedJP_OTF_Eb.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/LINESeedJP_OTF_Bd.woff2" as="font" type="font/woff2" crossorigin>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Inter:wght@400;600;800&family=Noto+Sans+TC:wght@400;500;700&family=Rammetto+One&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://unpkg.com/line-seed-jp@0.0.5/line-seed-jp.css">
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Inter:wght@400;600;800;900&family=Noto+Sans+TC:wght@400;500;700;900&family=Rammetto+One&display=swap" rel="stylesheet">
     <script>
       tailwind.config = {
         theme: {
@@ -66,6 +67,27 @@
       }
     </script>
     <style>
+      @font-face {
+        font-family: "LINE Seed JP";
+        font-weight: 900;
+        font-style: normal;
+        font-display: swap;
+        src: local("LINE Seed JP ExtraBold"), url("/fonts/LINESeedJP_OTF_Eb.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "LINE Seed JP";
+        font-weight: 800;
+        font-style: normal;
+        font-display: swap;
+        src: local("LINE Seed JP ExtraBold"), url("/fonts/LINESeedJP_OTF_Eb.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "LINE Seed JP";
+        font-weight: 700;
+        font-style: normal;
+        font-display: swap;
+        src: local("LINE Seed JP Bold"), url("/fonts/LINESeedJP_OTF_Bd.woff2") format("woff2");
+      }
       html, body, #root {
         background-color: #0f172a;
         color: white;
@@ -132,6 +154,23 @@
 <link rel="stylesheet" href="/index.css">
 </head>
   <body>
+    <span
+      aria-hidden="true"
+      style="position:fixed;left:-9999px;top:-9999px;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none;font-family:'LINE Seed JP','Noto Sans TC','Inter',sans-serif;font-weight:900;"
+    >HOMERUN! 2-RUN 3-RUN GRAND SLAM 陽春砲兩分砲三分砲滿貫砲 ソロホームラン 2ラン 3ラン 満塁ホームラン</span>
+    <span
+      aria-hidden="true"
+      style="position:fixed;left:-9999px;top:-9999px;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none;font-family:'LINE Seed JP','Noto Sans TC','Inter',sans-serif;font-weight:700;"
+    >SOLO HOME RUN GRAND SLAM</span>
+    <script>
+      if (document && document.fonts && typeof document.fonts.load === 'function') {
+        var hrGlyphSample = 'HOMERUN!23SOLOGRANSLM陽春兩分三分滿貫砲ソロホームラン満塁';
+        document.fonts.load('900 64px "LINE Seed JP"', hrGlyphSample);
+        document.fonts.load('800 64px "LINE Seed JP"', hrGlyphSample);
+        document.fonts.load('700 32px "LINE Seed JP"', hrGlyphSample);
+        document.fonts.load('900 64px "Noto Sans TC"', hrGlyphSample);
+      }
+    </script>
     <div id="root"></div>
   <script type="module" src="/index.tsx"></script>
 </body>
