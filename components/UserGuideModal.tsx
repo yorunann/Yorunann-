@@ -1368,8 +1368,12 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
             /* INLINE INFO PAGE */
             <div className="p-6 sm:p-10 overflow-y-auto flex-1 bg-slate-50/40 flex items-center justify-center">
               <div className="w-full max-w-md bg-white border-2 border-slate-200 rounded-3xl shadow-sm p-6 sm:p-8 text-center space-y-6">
-                <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-slate-600/15 to-zinc-500/20 text-slate-700 flex items-center justify-center">
-                  <Info size={28} />
+                <div className="w-20 h-20 mx-auto rounded-full overflow-hidden border-2 border-slate-200 shadow-md bg-white">
+                  <img
+                    src="/assets/aistudio/FB_IMG_1733142158662_0115ce6e.jpg"
+                    alt="Yorunann"
+                    className="w-full h-full object-cover object-top"
+                  />
                 </div>
 
                 <div className="space-y-1.5">
