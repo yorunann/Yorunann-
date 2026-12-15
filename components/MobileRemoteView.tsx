@@ -38,6 +38,7 @@ interface MobileRemoteViewProps {
   myRole?: RemoteRole;
   isKicked?: boolean;
   onRetryConnect?: () => void;
+  activeTransport?: 'cloudflare_ws' | 'cloud_mqtt';
 }
 
 export const MobileRemoteView: React.FC<MobileRemoteViewProps> = ({
@@ -57,6 +58,7 @@ export const MobileRemoteView: React.FC<MobileRemoteViewProps> = ({
   myRole = 'editor',
   isKicked = false,
   onRetryConnect,
+  activeTransport = 'cloud_mqtt',
 }) => {
   const [manualCodeInput, setManualCodeInput] = useState(roomCode);
   const [showCodeInput, setShowCodeInput] = useState(false);
@@ -187,6 +189,15 @@ export const MobileRemoteView: React.FC<MobileRemoteViewProps> = ({
                   未連線
                 </span>
               )}
+              <span
+                className={`px-1.5 py-0.2 rounded text-[9px] font-bold border ${
+                  activeTransport === 'cloudflare_ws'
+                    ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'
+                    : 'bg-slate-800 text-slate-400 border-slate-700'
+                }`}
+              >
+                {activeTransport === 'cloudflare_ws' ? 'CF' : 'MQTT'}
+              </span>
               {onReconnect && (
                 <button
                   onClick={onReconnect}

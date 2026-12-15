@@ -90,7 +90,7 @@ function resolveWsRelayUrl(): string | null {
   }
   if (!raw) return null;
 
-  let normalized = raw.replace(/\/+$/, '');
+  let normalized = raw.replace(/\/+$/, '').replace(/\/ws$/i, '');
   if (normalized.startsWith('https://')) {
     normalized = `wss://${normalized.slice('https://'.length)}`;
   } else if (normalized.startsWith('http://')) {
@@ -296,6 +296,9 @@ export function usePeerSync({
   const [connectedClientsCount, setConnectedClientsCount] = useState<number>(0);
   const [latency, setLatency] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [activeTransport, setActiveTransport] = useState<'cloudflare_ws' | 'cloud_mqtt'>(() =>
+    resolveWsRelayUrl() ? 'cloudflare_ws' : 'cloud_mqtt'
+  );
 
   // Client unique identity preserved in sessionStorage
   const myClientIdRef = useRef<string>('');
@@ -1163,6 +1166,7 @@ export function usePeerSync({
 
     // 2. Cloud Transport: Prefer Cloudflare WebSocket Relay (Port 443) if configured, otherwise MQTT fallback
     const wsRelayBaseUrl = resolveWsRelayUrl();
+    setActiveTransport(wsRelayBaseUrl ? 'cloudflare_ws' : 'cloud_mqtt');
     let wsInstance: WebSocket | null = null;
     let wsBackoffMs = 1500;
 
@@ -1173,6 +1177,7 @@ export function usePeerSync({
     const setupWebSocketClient = () => {
       if (isDestroyed || !wsRelayBaseUrl) return;
       setupStartedAt = Date.now();
+      let wsDidOpen = false;
 
       if (wsReconnectTimer) {
         clearTimeout(wsReconnectTimer);
@@ -1199,6 +1204,7 @@ export function usePeerSync({
 
         ws.onopen = () => {
           if (isDestroyed || wsClientRef.current !== ws) return;
+          wsDidOpen = true;
           wsBackoffMs = 1500;
 
           if (isHost) {
@@ -1218,6 +1224,9 @@ export function usePeerSync({
             publishLiveWsPayload(ws, liveMsg);
             publishExtractedLogos(cleanRoom, extractedLogos, Object.keys(extractedLogos));
           } else {
+            if (!hasAppliedLiveStateRef.current) {
+              setErrorMessage(`已連上 Cloudflare 中繼站，等待主機 #${roomCode} 回應...`);
+            }
             ws.send(
               JSON.stringify({
                 type: 'CLIENT_HELLO',
@@ -1269,13 +1278,18 @@ export function usePeerSync({
           }
         };
 
-        ws.onclose = () => {
+        ws.onclose = (closeEvent) => {
           if (wsClientRef.current !== ws) return;
           wsClientRef.current = null;
           wsInstance = null;
           if (isDestroyed || isKickedRef.current) return;
 
           setStatus('connecting');
+          if (!wsDidOpen) {
+            setErrorMessage(`無法連上 Cloudflare 中繼站 (${closeEvent.code || 1006})，請確認網址或網路`);
+          } else {
+            setErrorMessage('中繼站連線中斷，正在重新連線...');
+          }
           const delay = wsBackoffMs;
           wsBackoffMs = Math.min(8000, Math.round(wsBackoffMs * 1.6));
           wsReconnectTimer = setTimeout(() => {
@@ -1290,6 +1304,7 @@ export function usePeerSync({
       } catch (err) {
         console.warn('[PeerSync WS] Init notice:', err);
         setStatus('connecting');
+        setErrorMessage('Cloudflare 中繼網址格式有誤，無法建立連線');
       }
     };
 
@@ -1536,10 +1551,16 @@ export function usePeerSync({
         if (silentDuration >= 18000) {
           setStatus('connecting');
           setLatency(null);
-          setErrorMessage('正在切換同步節點並重新連線...');
           if (wsRelayBaseUrl) {
-            setupWebSocketClient();
+            if (isCloudOpen) {
+              setErrorMessage(`已連上 Cloudflare 中繼站，等待主機 #${roomCode} 開啟或同步...`);
+              requestState();
+            } else if (!wsReconnectTimer) {
+              setErrorMessage('正在重新連接 Cloudflare 中繼站...');
+              setupWebSocketClient();
+            }
           } else {
+            setErrorMessage('正在切換同步節點並重新連線...');
             activeBrokerUrl = activeBrokerUrl === PRIMARY_BROKER ? FALLBACK_BROKER : PRIMARY_BROKER;
             setupMqttClient(activeBrokerUrl);
           }
@@ -1549,7 +1570,11 @@ export function usePeerSync({
         ) {
           setStatus('connecting');
           setLatency(null);
-          setErrorMessage('與計分板通訊暫停，正在重新同步...');
+          setErrorMessage(
+            wsRelayBaseUrl && isCloudOpen
+              ? `已連上 Cloudflare 中繼站，等待主機 #${roomCode} 回應...`
+              : '與計分板通訊暫停，正在重新同步...'
+          );
           requestState();
         }
       }, 3500);
@@ -1700,6 +1725,7 @@ export function usePeerSync({
 
   return {
     status,
+    activeTransport,
     connectedClientsCount,
     connectedClients,
     defaultRole,

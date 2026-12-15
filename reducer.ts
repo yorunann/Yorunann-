@@ -2403,7 +2403,7 @@ function baseReducer(state: GameState, action: ActionType): GameState {
           teamName: teamObj.name || (state.isTop ? '客隊' : '主隊'),
           teamColor: teamObj.color || '#3b82f6',
           bases: [...state.bases] as [boolean, boolean, boolean],
-          bubbleKey: Date.now()
+          bubbleKey: 0
         }
       };
     }

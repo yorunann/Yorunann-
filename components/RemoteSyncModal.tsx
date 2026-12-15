@@ -34,6 +34,8 @@ interface RemoteSyncModalProps {
   onKickClient: (clientId: string) => void;
   onChangeClientRole: (clientId: string, role: RemoteRole) => void;
   onUnblockAll?: () => void;
+  activeTransport?: 'cloudflare_ws' | 'cloud_mqtt';
+  errorMessage?: string | null;
   language: 'en' | 'zh' | 'ja';
 }
 
@@ -51,6 +53,8 @@ export const RemoteSyncModal: React.FC<RemoteSyncModalProps> = ({
   onKickClient,
   onChangeClientRole,
   onUnblockAll,
+  activeTransport = 'cloud_mqtt',
+  errorMessage = null,
   language,
 }) => {
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
@@ -199,15 +203,30 @@ export const RemoteSyncModal: React.FC<RemoteSyncModalProps> = ({
                   </>
                 )}
               </span>
-              <span className="text-xs sm:text-sm font-bold">
-                {connectedClientsCount > 0
-                  ? `目前共有 ${connectedClientsCount} 台裝置連線中`
-                  : '等待手機或外部裝置掃描連線中...'}
-              </span>
+              <div className="min-w-0">
+                <span className="text-xs sm:text-sm font-bold block">
+                  {connectedClientsCount > 0
+                    ? `目前共有 ${connectedClientsCount} 台裝置連線中`
+                    : connectionStatus === 'connected'
+                    ? '等待手機或外部裝置掃描連線中...'
+                    : '正在連接雲端同步中繼站...'}
+                </span>
+                {errorMessage && (
+                  <span className="text-[11px] text-amber-300/90 block mt-0.5 truncate">
+                    {errorMessage}
+                  </span>
+                )}
+              </div>
             </div>
-            <div className="flex items-center gap-1.5 text-xs font-mono font-bold px-2.5 py-1 rounded-md bg-black/40 text-slate-300">
-              <Zap size={14} className="text-yellow-400" />
-              <span>{language === 'zh' ? '即時連線' : 'Live'}</span>
+            <div className="flex items-center gap-1.5 text-xs font-mono font-bold px-2.5 py-1 rounded-md bg-black/40 text-slate-300 shrink-0">
+              <Zap size={14} className={activeTransport === 'cloudflare_ws' ? 'text-cyan-400' : 'text-yellow-400'} />
+              <span>
+                {activeTransport === 'cloudflare_ws'
+                  ? 'Cloudflare WS'
+                  : language === 'zh'
+                  ? 'MQTT 備援'
+                  : 'MQTT'}
+              </span>
             </div>
           </div>
 

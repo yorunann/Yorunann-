@@ -313,6 +313,7 @@ export const App: React.FC = () => {
 
   const {
     status: peerStatus,
+    activeTransport: peerTransport,
     connectedClientsCount,
     connectedClients,
     defaultRole,
@@ -1050,6 +1051,7 @@ export const App: React.FC = () => {
           dispatch={handleDispatch}
           language={consoleLanguage}
           connectionStatus={peerStatus}
+          activeTransport={peerTransport}
           latency={peerLatency}
           errorMessage={peerErrorMessage}
           roomCode={roomCode}
@@ -1452,6 +1454,8 @@ export const App: React.FC = () => {
             } catch (e) {}
           }}
           connectionStatus={peerStatus}
+          activeTransport={peerTransport}
+          errorMessage={peerErrorMessage}
           connectedClientsCount={connectedClientsCount}
           connectedClients={connectedClients}
           defaultRole={defaultRole}
