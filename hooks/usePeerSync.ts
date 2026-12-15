@@ -11,7 +11,7 @@ export interface ConnectedClientInfo {
   role: RemoteRole;
   connectedAt: number;
   lastSeen: number;
-  transport: 'cloud_mqtt' | 'broadcast_channel';
+  transport: 'cloudflare_ws' | 'cloud_mqtt' | 'broadcast_channel';
 }
 
 export interface PeerMessage {
@@ -49,6 +49,7 @@ export interface PeerMessage {
   chunkIndex?: number;
   totalChunks?: number;
   data?: string;
+  __relayCached?: boolean;
 }
 
 export interface PeerSyncOptions {
@@ -65,6 +66,40 @@ export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'er
 
 const PRIMARY_BROKER = 'wss://broker.hivemq.com:8884/mqtt';
 const FALLBACK_BROKER = 'wss://broker.emqx.io:8084/mqtt';
+
+function resolveWsRelayUrl(): string | null {
+  let raw = '';
+  if (typeof window !== 'undefined') {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const queryRelay = params.get('relay')?.trim();
+      if (queryRelay) {
+        raw = queryRelay;
+      }
+    } catch {}
+    if (!raw) {
+      try {
+        const stored = localStorage.getItem('scoreboard_ws_relay_url')?.trim();
+        if (stored) raw = stored;
+      } catch {}
+    }
+  }
+  if (!raw) {
+    const envUrl = (import.meta.env.VITE_WS_RELAY_URL || '').trim();
+    if (envUrl) raw = envUrl;
+  }
+  if (!raw) return null;
+
+  let normalized = raw.replace(/\/+$/, '');
+  if (normalized.startsWith('https://')) {
+    normalized = `wss://${normalized.slice('https://'.length)}`;
+  } else if (normalized.startsWith('http://')) {
+    normalized = `ws://${normalized.slice('http://'.length)}`;
+  } else if (!normalized.startsWith('ws://') && !normalized.startsWith('wss://')) {
+    normalized = `wss://${normalized}`;
+  }
+  return normalized;
+}
 
 const LOGO_HASH_PREFIX = '__LOGO_HASH__:';
 const CHUNK_THRESHOLD = 36000;
@@ -204,6 +239,30 @@ function publishLiveMqttPayload(client: MqttClient, topic: string, msg: PeerMess
   }
 }
 
+function publishLiveWsPayload(ws: WebSocket, msg: PeerMessage): void {
+  if (ws.readyState !== WebSocket.OPEN) return;
+  const serialized = JSON.stringify(msg);
+  if (serialized.length <= CHUNK_THRESHOLD) {
+    ws.send(serialized);
+    return;
+  }
+
+  const chunkGroupId = `cg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  const totalChunks = Math.ceil(serialized.length / CHUNK_SIZE);
+  for (let i = 0; i < totalChunks; i++) {
+    const slice = serialized.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
+    const chunkMsg: PeerMessage = {
+      type: 'STATE_CHUNK',
+      chunkGroupId,
+      chunkIndex: i,
+      totalChunks,
+      data: slice,
+      timestamp: Date.now(),
+    };
+    ws.send(JSON.stringify(chunkMsg));
+  }
+}
+
 export function getDeviceSummary(): string {
   if (typeof navigator === 'undefined') return '遠端裝置';
   const ua = navigator.userAgent;
@@ -295,6 +354,7 @@ export function usePeerSync({
   const kickedClientIdsRef = useRef<Set<string>>(new Set());
 
   // Network transports & session refs
+  const wsClientRef = useRef<WebSocket | null>(null);
   const mqttClientRef = useRef<MqttClient | null>(null);
   const broadcastChannelRef = useRef<BroadcastChannel | null>(null);
   const lastHostSeenRef = useRef<number>(0);
@@ -384,15 +444,56 @@ export function usePeerSync({
     }
   }, []);
 
+  // Unified helper: send message over active cloud transport (Cloudflare WS Relay or MQTT)
+  const publishToCloud = useCallback(
+    (
+      cleanRoom: string,
+      topicSuffix: 'host/live' | 'host/logos' | 'host/ctrl' | 'client/action',
+      msg: PeerMessage,
+      options?: { chunked?: boolean }
+    ): boolean => {
+      if (!cleanRoom) return false;
+
+      if (wsClientRef.current && wsClientRef.current.readyState === WebSocket.OPEN) {
+        try {
+          if (options?.chunked) {
+            publishLiveWsPayload(wsClientRef.current, msg);
+          } else {
+            wsClientRef.current.send(JSON.stringify(msg));
+          }
+          return true;
+        } catch {
+          return false;
+        }
+      }
+
+      if (mqttClientRef.current && mqttClientRef.current.connected) {
+        const topic = `bsb3/room/${cleanRoom}/${topicSuffix}`;
+        try {
+          if (options?.chunked) {
+            publishLiveMqttPayload(mqttClientRef.current, topic, msg);
+          } else {
+            mqttClientRef.current.publish(topic, JSON.stringify(msg));
+          }
+          return true;
+        } catch {
+          return false;
+        }
+      }
+
+      return false;
+    },
+    []
+  );
+
   // Host: publish extracted logos on host/logos if not yet sent (or forced)
   const publishExtractedLogos = useCallback(
     (
-      client: MqttClient | null,
       cleanRoom: string,
       extractedLogos: Record<string, string>,
       forceHashes?: string[]
     ) => {
-      if (!client?.connected || !cleanRoom) return;
+      if (!cleanRoom) return;
       const toSend: Record<string, string> = {};
 
       Object.entries(extractedLogos).forEach(([hash, dataUrl]) => {
@@ -410,16 +511,19 @@ export function usePeerSync({
       }
       keys.forEach((k) => sentLogoHashesRef.current.add(k));
 
-      try {
-        publishLiveMqttPayload(client, `bsb3/room/${cleanRoom}/host/logos`, {
+      publishToCloud(
+        cleanRoom,
+        'host/logos',
+        {
           type: 'SYNC_LOGOS',
           hostSessionId: hostSessionIdRef.current,
           logos: toSend,
           timestamp: Date.now(),
-        });
-      } catch {}
+        },
+        { chunked: true }
+      );
     },
-    []
+    [publishToCloud]
   );
 
   // Host action deduplication handler
@@ -481,33 +585,29 @@ export function usePeerSync({
 
       const { hydratedState, missingHashes } = rehydrateStateLogos(wireState, logoCacheRef.current);
 
-      if (missingHashes.length > 0 && mqttClientRef.current?.connected) {
+      if (missingHashes.length > 0) {
         const cleanRoom = roomCodeRef.current.trim().toLowerCase();
         if (cleanRoom) {
-          try {
-            mqttClientRef.current.publish(
-              `bsb3/room/${cleanRoom}/client/action`,
-              JSON.stringify({
-                type: 'REQUEST_LOGOS',
-                clientId: myClientId,
-                missingHashes,
-                timestamp: Date.now(),
-              })
-            );
-          } catch {}
+          publishToCloud(cleanRoom, 'client/action', {
+            type: 'REQUEST_LOGOS',
+            clientId: myClientId,
+            missingHashes,
+            timestamp: Date.now(),
+          });
         }
       }
 
       onRemoteStateUpdateRef.current(hydratedState, options.language);
     },
-    [myClientId]
+    [myClientId, publishToCloud]
   );
 
   // Host: Register or refresh a connected client info
   const registerOrUpdateClient = useCallback(
-    (msg: PeerMessage, transport: 'cloud_mqtt' | 'broadcast_channel') => {
+    (msg: PeerMessage, transport: 'cloudflare_ws' | 'cloud_mqtt' | 'broadcast_channel') => {
       if (!isHost) return;
       const clientId = msg.clientId || 'unknown_client';
+      const cleanRoom = roomCodeRef.current.trim().toLowerCase();
 
       // If blacklisted/kicked, immediately send KICK_CLIENT and drop
       if (kickedClientIdsRef.current.has(clientId)) {
@@ -516,12 +616,7 @@ export function usePeerSync({
           targetClientId: clientId,
           timestamp: Date.now(),
         };
-        if (mqttClientRef.current && mqttClientRef.current.connected) {
-          const cleanRoom = roomCodeRef.current.trim().toLowerCase();
-          try {
-            mqttClientRef.current.publish(`bsb3/room/${cleanRoom}/host/ctrl`, JSON.stringify(kickMsg));
-          } catch {}
-        }
+        publishToCloud(cleanRoom, 'host/ctrl', kickMsg);
         if (broadcastChannelRef.current) {
           try {
             broadcastChannelRef.current.postMessage(kickMsg);
@@ -538,6 +633,9 @@ export function usePeerSync({
         ? 'viewer'
         : defaultRoleRef.current;
 
+      const resolvedTransport =
+        existing?.transport === 'broadcast_channel' ? 'broadcast_channel' : transport;
+
       const clientInfo: ConnectedClientInfo = {
         id: clientId,
         name:
@@ -548,7 +646,7 @@ export function usePeerSync({
         role: assignedRole,
         connectedAt: existing?.connectedAt || Date.now(),
         lastSeen: Date.now(),
-        transport,
+        transport: resolvedTransport,
       };
 
       connectedClientsRef.current.set(clientId, clientInfo);
@@ -563,19 +661,14 @@ export function usePeerSync({
         role: assignedRole,
         timestamp: Date.now(),
       };
-      if (mqttClientRef.current && mqttClientRef.current.connected) {
-        const cleanRoom = roomCodeRef.current.trim().toLowerCase();
-        try {
-          mqttClientRef.current.publish(`bsb3/room/${cleanRoom}/host/ctrl`, JSON.stringify(roleMsg));
-        } catch {}
-      }
+      publishToCloud(cleanRoom, 'host/ctrl', roleMsg);
       if (broadcastChannelRef.current) {
         try {
           broadcastChannelRef.current.postMessage(roleMsg);
         } catch {}
       }
     },
-    [isHost]
+    [isHost, publishToCloud]
   );
 
   // Host: Kick a client
@@ -592,20 +685,15 @@ export function usePeerSync({
         targetClientId: clientId,
         timestamp: Date.now(),
       };
-
-      if (mqttClientRef.current && mqttClientRef.current.connected) {
-        const cleanRoom = roomCodeRef.current.trim().toLowerCase();
-        try {
-          mqttClientRef.current.publish(`bsb3/room/${cleanRoom}/host/ctrl`, JSON.stringify(kickMsg));
-        } catch {}
-      }
+      const cleanRoom = roomCodeRef.current.trim().toLowerCase();
+      publishToCloud(cleanRoom, 'host/ctrl', kickMsg);
       if (broadcastChannelRef.current) {
         try {
           broadcastChannelRef.current.postMessage(kickMsg);
         } catch {}
       }
     },
-    [isHost]
+    [isHost, publishToCloud]
   );
 
   // Host: Unblock all kicked clients
@@ -631,20 +719,15 @@ export function usePeerSync({
         role,
         timestamp: Date.now(),
       };
-
-      if (mqttClientRef.current && mqttClientRef.current.connected) {
-        const cleanRoom = roomCodeRef.current.trim().toLowerCase();
-        try {
-          mqttClientRef.current.publish(`bsb3/room/${cleanRoom}/host/ctrl`, JSON.stringify(roleMsg));
-        } catch {}
-      }
+      const cleanRoom = roomCodeRef.current.trim().toLowerCase();
+      publishToCloud(cleanRoom, 'host/ctrl', roleMsg);
       if (broadcastChannelRef.current) {
         try {
           broadcastChannelRef.current.postMessage(roleMsg);
         } catch {}
       }
     },
-    [isHost]
+    [isHost, publishToCloud]
   );
 
   // Client: Retry connection after being kicked
@@ -660,22 +743,20 @@ export function usePeerSync({
       clientName: getDeviceSummary(),
       timestamp: Date.now(),
     };
+    const reqMsg: PeerMessage = {
+      type: 'REQUEST_STATE',
+      clientId: myClientId,
+      timestamp: Date.now(),
+    };
 
-    if (mqttClientRef.current && mqttClientRef.current.connected && cleanRoom) {
-      try {
-        mqttClientRef.current.publish(`bsb3/room/${cleanRoom}/client/action`, JSON.stringify(helloMsg));
-        mqttClientRef.current.publish(
-          `bsb3/room/${cleanRoom}/client/action`,
-          JSON.stringify({ type: 'REQUEST_STATE', clientId: myClientId, timestamp: Date.now() })
-        );
-      } catch {}
-    }
+    publishToCloud(cleanRoom, 'client/action', helloMsg);
+    publishToCloud(cleanRoom, 'client/action', reqMsg);
     if (broadcastChannelRef.current) {
       try {
         broadcastChannelRef.current.postMessage(helloMsg);
       } catch {}
     }
-  }, [myClientId]);
+  }, [myClientId, publishToCloud]);
 
   // Broadcast state changes to all connected peers and cloud subscribers (Host only)
   const broadcastState = useCallback(
@@ -705,29 +786,26 @@ export function usePeerSync({
         } catch {}
       }
 
-      // 2. Cloud MQTT WebSocket
-      if (mqttClientRef.current && mqttClientRef.current.connected) {
-        const { wireState, extractedLogos } = stripStateLogos(targetState);
-        const wireMsg: PeerMessage = {
-          type: 'SYNC_STATE',
-          hostSessionId,
-          state: wireState,
-          stateVersion: ver,
-          language: targetLang,
-          timestamp: now,
-        };
+      // 2. Cloud transport (Cloudflare WS Relay or MQTT fallback)
+      const { wireState, extractedLogos } = stripStateLogos(targetState);
+      const wireMsg: PeerMessage = {
+        type: 'SYNC_STATE',
+        hostSessionId,
+        state: wireState,
+        stateVersion: ver,
+        language: targetLang,
+        timestamp: now,
+      };
 
-        try {
-          // Immediate non-retained live broadcast (chunked if > 36KB)
-          publishLiveMqttPayload(mqttClientRef.current, `bsb3/room/${cleanRoom}/host/live`, wireMsg);
-          // Separate lightweight logo channel (only sends unseen hashes)
-          publishExtractedLogos(mqttClientRef.current, cleanRoom, extractedLogos);
-          // Throttled retained snapshot fallback for cold joins
+      const sent = publishToCloud(cleanRoom, 'host/live', wireMsg, { chunked: true });
+      if (sent) {
+        publishExtractedLogos(cleanRoom, extractedLogos);
+        if (mqttClientRef.current && mqttClientRef.current.connected && !wsClientRef.current) {
           scheduleRetainedPublish(`bsb3/room/${cleanRoom}/host/state`, wireMsg);
-        } catch {}
+        }
       }
     },
-    [isHost, publishExtractedLogos, scheduleRetainedPublish]
+    [isHost, publishExtractedLogos, publishToCloud, scheduleRetainedPublish]
   );
 
   // Send action to host (Client only, with outbox queue so no clicks are lost)
@@ -775,19 +853,12 @@ export function usePeerSync({
         } catch {}
       }
 
-      // 2. Cloud MQTT
-      if (mqttClientRef.current && mqttClientRef.current.connected && cleanRoom) {
-        try {
-          mqttClientRef.current.publish(`bsb3/room/${cleanRoom}/client/action`, JSON.stringify(msg));
-        } catch {
-          pendingActionsRef.current.push(action);
-        }
-      } else {
-        // Connection temporarily interrupted: queue action to flush immediately upon reconnect
+      // 2. Cloud transport (Cloudflare WS Relay or MQTT)
+      if (!publishToCloud(cleanRoom, 'client/action', msg)) {
         pendingActionsRef.current.push(action);
       }
     },
-    [isHost, myClientId]
+    [isHost, myClientId, publishToCloud]
   );
 
   // Request state from host (Client only)
@@ -799,18 +870,14 @@ export function usePeerSync({
     };
 
     const cleanRoom = roomCodeRef.current.trim().toLowerCase();
-    if (mqttClientRef.current && mqttClientRef.current.connected && cleanRoom) {
-      try {
-        mqttClientRef.current.publish(`bsb3/room/${cleanRoom}/client/action`, JSON.stringify(reqMsg));
-      } catch {}
-    }
+    publishToCloud(cleanRoom, 'client/action', reqMsg);
 
     if (broadcastChannelRef.current) {
       try {
         broadcastChannelRef.current.postMessage(reqMsg);
       } catch {}
     }
-  }, [myClientId]);
+  }, [myClientId, publishToCloud]);
 
   // Reconnect function ref
   const reconnectRef = useRef<() => void>(() => {});
@@ -828,6 +895,8 @@ export function usePeerSync({
     let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
     let inactivePruneTimer: ReturnType<typeof setInterval> | null = null;
     let watchdogTimer: ReturnType<typeof setInterval> | null = null;
+    let wsPingTimer: ReturnType<typeof setInterval> | null = null;
+    let wsReconnectTimer: ReturnType<typeof setTimeout> | null = null;
     let fallbackCounter = 0;
 
     // Reset session/sync tracking on room or role setup
@@ -850,7 +919,6 @@ export function usePeerSync({
 
     const hostSubTopic = `bsb3/room/${cleanRoom}/client/#`;
     const hostLiveTopic = `bsb3/room/${cleanRoom}/host/live`;
-    const hostLogosTopic = `bsb3/room/${cleanRoom}/host/logos`;
     const hostStateTopic = `bsb3/room/${cleanRoom}/host/state`;
     const hostCtrlTopic = `bsb3/room/${cleanRoom}/host/ctrl`;
 
@@ -905,13 +973,11 @@ export function usePeerSync({
         return;
       }
 
-      // Retained messages can NEVER assert live host presence or overwrite live state
+      // Retained/cached messages can NEVER assert live host presence or overwrite live state
       if (isRetained) {
         if (msg.type === 'SYNC_STATE' && msg.state && !hasAppliedLiveStateRef.current) {
           const msgAge = msg.timestamp ? Date.now() - msg.timestamp : Infinity;
           if (msgAge <= RETAIN_MAX_AGE_MS) {
-            // Apply as temporary visual preview only; keep status 'connecting' and version -1
-            // so live heartbeat immediately reconciles with the active Host.
             applyWireState(msg.state, {
               isLive: false,
               language: msg.language,
@@ -951,7 +1017,7 @@ export function usePeerSync({
           setLatency(Math.max(1, now - msg.timestamp));
         }
 
-        // Self-healing session & version check: if our state doesn't match Host's live version, pull immediately!
+        // Self-healing session & version check
         const sessionMismatch =
           Boolean(msg.hostSessionId) && msg.hostSessionId !== syncedHostSessionRef.current;
         const versionMismatch =
@@ -972,6 +1038,85 @@ export function usePeerSync({
           setStatus('disconnected');
           setErrorMessage('您的遠端遙控已被主機解除');
         }
+      }
+    };
+
+    const handleParsedHostMessage = (
+      msg: PeerMessage,
+      transport: 'cloudflare_ws' | 'cloud_mqtt'
+    ) => {
+      if (isDestroyed) return;
+
+      // Chunk reassembly on Host (if ever sent)
+      if (
+        msg.type === 'STATE_CHUNK' &&
+        msg.chunkGroupId &&
+        typeof msg.chunkIndex === 'number' &&
+        typeof msg.totalChunks === 'number' &&
+        typeof msg.data === 'string'
+      ) {
+        const now = Date.now();
+        let entry = chunkBufferRef.current.get(msg.chunkGroupId);
+        if (!entry) {
+          entry = {
+            chunks: new Array(msg.totalChunks),
+            received: 0,
+            total: msg.totalChunks,
+            createdAt: now,
+          };
+          chunkBufferRef.current.set(msg.chunkGroupId, entry);
+        }
+        if (msg.chunkIndex >= 0 && msg.chunkIndex < entry.total && entry.chunks[msg.chunkIndex] === undefined) {
+          entry.chunks[msg.chunkIndex] = msg.data;
+          entry.received += 1;
+        }
+        if (entry.received === entry.total) {
+          chunkBufferRef.current.delete(msg.chunkGroupId);
+          try {
+            const fullMsg = JSON.parse(entry.chunks.join('')) as PeerMessage;
+            handleParsedHostMessage(fullMsg, transport);
+          } catch {}
+        }
+        return;
+      }
+
+      if (msg.type === 'DISPATCH' && msg.action) {
+        const cid = msg.clientId;
+        if (cid && kickedClientIdsRef.current.has(cid)) return;
+        if (cid) {
+          const clientObj = connectedClientsRef.current.get(cid);
+          if (clientObj && clientObj.role === 'viewer') return;
+        }
+        handleHostIncomingAction(msg.action, msg.actionId);
+      } else if (msg.type === 'REQUEST_STATE') {
+        if (msg.clientId) registerOrUpdateClient(msg, transport);
+        const { wireState, extractedLogos } = stripStateLogos(currentStateRef.current);
+        const respMsg: PeerMessage = {
+          type: 'SYNC_STATE',
+          hostSessionId: hostSessionIdRef.current,
+          state: wireState,
+          stateVersion: stateVersionRef.current,
+          language: currentLanguageRef.current,
+          timestamp: Date.now(),
+        };
+        publishToCloud(cleanRoom, 'host/live', respMsg, { chunked: true });
+        publishExtractedLogos(cleanRoom, extractedLogos, Object.keys(extractedLogos));
+        if (transport === 'cloud_mqtt') {
+          scheduleRetainedPublish(hostStateTopic, respMsg);
+        }
+      } else if (msg.type === 'REQUEST_LOGOS' && Array.isArray(msg.missingHashes)) {
+        const { extractedLogos } = stripStateLogos(currentStateRef.current);
+        publishExtractedLogos(cleanRoom, extractedLogos, msg.missingHashes);
+      } else if (msg.type === 'CLIENT_HELLO' || msg.type === 'DEVICE_INFO') {
+        registerOrUpdateClient(msg, transport);
+      } else if (msg.type === 'PING' && msg.timestamp) {
+        registerOrUpdateClient(msg, transport);
+        publishToCloud(cleanRoom, 'host/ctrl', {
+          type: 'PONG',
+          hostSessionId: hostSessionIdRef.current,
+          stateVersion: stateVersionRef.current,
+          timestamp: msg.timestamp,
+        });
       }
     };
 
@@ -1016,10 +1161,137 @@ export function usePeerSync({
       }
     }
 
-    // 2. Cloud MQTT WebSocket PubSub Architecture
+    // 2. Cloud Transport: Prefer Cloudflare WebSocket Relay (Port 443) if configured, otherwise MQTT fallback
+    const wsRelayBaseUrl = resolveWsRelayUrl();
+    let wsInstance: WebSocket | null = null;
+    let wsBackoffMs = 1500;
+
     let activeBrokerUrl = PRIMARY_BROKER;
     let client: MqttClient | null = null;
     let setupStartedAt = Date.now();
+
+    const setupWebSocketClient = () => {
+      if (isDestroyed || !wsRelayBaseUrl) return;
+      setupStartedAt = Date.now();
+
+      if (wsReconnectTimer) {
+        clearTimeout(wsReconnectTimer);
+        wsReconnectTimer = null;
+      }
+      if (wsInstance) {
+        try {
+          wsInstance.onopen = null;
+          wsInstance.onmessage = null;
+          wsInstance.onerror = null;
+          wsInstance.onclose = null;
+          wsInstance.close(1000, 'reconnect');
+        } catch {}
+        wsInstance = null;
+      }
+
+      const roleParam = isHost ? 'host' : 'client';
+      const endpoint = `${wsRelayBaseUrl}/ws?room=${encodeURIComponent(cleanRoom)}&role=${roleParam}&clientId=${encodeURIComponent(myClientId)}`;
+
+      try {
+        const ws = new WebSocket(endpoint);
+        wsInstance = ws;
+        wsClientRef.current = ws;
+
+        ws.onopen = () => {
+          if (isDestroyed || wsClientRef.current !== ws) return;
+          wsBackoffMs = 1500;
+
+          if (isHost) {
+            sentLogoHashesRef.current.clear();
+            setStatus('connected');
+            setErrorMessage(null);
+
+            const { wireState, extractedLogos } = stripStateLogos(currentStateRef.current);
+            const liveMsg: PeerMessage = {
+              type: 'SYNC_STATE',
+              hostSessionId: hostSessionIdRef.current,
+              state: wireState,
+              stateVersion: stateVersionRef.current,
+              language: currentLanguageRef.current,
+              timestamp: Date.now(),
+            };
+            publishLiveWsPayload(ws, liveMsg);
+            publishExtractedLogos(cleanRoom, extractedLogos, Object.keys(extractedLogos));
+          } else {
+            ws.send(
+              JSON.stringify({
+                type: 'CLIENT_HELLO',
+                clientId: myClientId,
+                clientName: getDeviceSummary(),
+                timestamp: Date.now(),
+              } satisfies PeerMessage)
+            );
+            ws.send(
+              JSON.stringify({
+                type: 'REQUEST_STATE',
+                clientId: myClientId,
+                timestamp: Date.now(),
+              } satisfies PeerMessage)
+            );
+
+            while (pendingActionsRef.current.length > 0) {
+              const pendingAction = pendingActionsRef.current.shift();
+              if (pendingAction) {
+                ws.send(
+                  JSON.stringify({
+                    type: 'DISPATCH',
+                    actionId: `act_flush_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+                    clientId: myClientId,
+                    action: pendingAction,
+                    timestamp: Date.now(),
+                  } satisfies PeerMessage)
+                );
+              }
+            }
+          }
+        };
+
+        ws.onmessage = (event) => {
+          if (isDestroyed || wsClientRef.current !== ws) return;
+          if (typeof event.data !== 'string' || event.data === 'pong') return;
+          try {
+            const msg = JSON.parse(event.data) as PeerMessage;
+            const isRetained = Boolean(msg.__relayCached);
+            if (isHost) {
+              if (!isRetained) {
+                handleParsedHostMessage(msg, 'cloudflare_ws');
+              }
+            } else {
+              handleParsedClientMessage(msg, isRetained);
+            }
+          } catch (e) {
+            console.warn('[PeerSync WS] Message decode notice:', e);
+          }
+        };
+
+        ws.onclose = () => {
+          if (wsClientRef.current !== ws) return;
+          wsClientRef.current = null;
+          wsInstance = null;
+          if (isDestroyed || isKickedRef.current) return;
+
+          setStatus('connecting');
+          const delay = wsBackoffMs;
+          wsBackoffMs = Math.min(8000, Math.round(wsBackoffMs * 1.6));
+          wsReconnectTimer = setTimeout(() => {
+            wsReconnectTimer = null;
+            setupWebSocketClient();
+          }, delay);
+        };
+
+        ws.onerror = () => {
+          // Close handler triggers clean exponential backoff reconnect
+        };
+      } catch (err) {
+        console.warn('[PeerSync WS] Init notice:', err);
+        setStatus('connecting');
+      }
+    };
 
     const setupMqttClient = (brokerUrl: string) => {
       if (isDestroyed) return;
@@ -1067,7 +1339,7 @@ export function usePeerSync({
                   timestamp: Date.now(),
                 };
                 publishLiveMqttPayload(m, hostLiveTopic, liveMsg);
-                publishExtractedLogos(m, cleanRoom, extractedLogos, Object.keys(extractedLogos));
+                publishExtractedLogos(cleanRoom, extractedLogos, Object.keys(extractedLogos));
                 scheduleRetainedPublish(hostStateTopic, liveMsg);
               }
             });
@@ -1121,45 +1393,7 @@ export function usePeerSync({
 
             if (isHost) {
               if (isRetained) return;
-              if (msg.type === 'DISPATCH' && msg.action) {
-                const cid = msg.clientId;
-                if (cid && kickedClientIdsRef.current.has(cid)) return;
-                if (cid) {
-                  const clientObj = connectedClientsRef.current.get(cid);
-                  if (clientObj && clientObj.role === 'viewer') return;
-                }
-                handleHostIncomingAction(msg.action, msg.actionId);
-              } else if (msg.type === 'REQUEST_STATE') {
-                if (msg.clientId) registerOrUpdateClient(msg, 'cloud_mqtt');
-                const { wireState, extractedLogos } = stripStateLogos(currentStateRef.current);
-                const respMsg: PeerMessage = {
-                  type: 'SYNC_STATE',
-                  hostSessionId: hostSessionIdRef.current,
-                  state: wireState,
-                  stateVersion: stateVersionRef.current,
-                  language: currentLanguageRef.current,
-                  timestamp: Date.now(),
-                };
-                publishLiveMqttPayload(m, hostLiveTopic, respMsg);
-                publishExtractedLogos(m, cleanRoom, extractedLogos, Object.keys(extractedLogos));
-                scheduleRetainedPublish(hostStateTopic, respMsg);
-              } else if (msg.type === 'REQUEST_LOGOS' && Array.isArray(msg.missingHashes)) {
-                const { extractedLogos } = stripStateLogos(currentStateRef.current);
-                publishExtractedLogos(m, cleanRoom, extractedLogos, msg.missingHashes);
-              } else if (msg.type === 'CLIENT_HELLO' || msg.type === 'DEVICE_INFO') {
-                registerOrUpdateClient(msg, 'cloud_mqtt');
-              } else if (msg.type === 'PING' && msg.timestamp) {
-                registerOrUpdateClient(msg, 'cloud_mqtt');
-                m.publish(
-                  hostCtrlTopic,
-                  JSON.stringify({
-                    type: 'PONG',
-                    hostSessionId: hostSessionIdRef.current,
-                    stateVersion: stateVersionRef.current,
-                    timestamp: msg.timestamp,
-                  } satisfies PeerMessage)
-                );
-              }
+              handleParsedHostMessage(msg, 'cloud_mqtt');
             } else {
               handleParsedClientMessage(msg, isRetained);
             }
@@ -1191,43 +1425,73 @@ export function usePeerSync({
       }
     };
 
-    setupMqttClient(activeBrokerUrl);
+    if (wsRelayBaseUrl) {
+      setupWebSocketClient();
+      // Edge-handled keepalive ping every 25s (does not wake Durable Object)
+      wsPingTimer = setInterval(() => {
+        if (isDestroyed) return;
+        if (wsClientRef.current && wsClientRef.current.readyState === WebSocket.OPEN) {
+          try {
+            wsClientRef.current.send('ping');
+          } catch {}
+        }
+      }, 25000);
+    } else {
+      setupMqttClient(activeBrokerUrl);
+    }
 
     // 3. Heartbeat & Watchdog Management
     if (isHost) {
       let hostOfflineSince = 0;
 
-      heartbeatTimer = setInterval(() => {
-        if (isDestroyed) return;
-        const now = Date.now();
-        const hbMsg: PeerMessage = {
-          type: 'HEARTBEAT',
-          hostSessionId: hostSessionIdRef.current,
-          stateVersion: stateVersionRef.current,
-          timestamp: now,
-        };
+      heartbeatTimer = setInterval(
+        () => {
+          if (isDestroyed) return;
+          const now = Date.now();
+          const hbMsg: PeerMessage = {
+            type: 'HEARTBEAT',
+            hostSessionId: hostSessionIdRef.current,
+            stateVersion: stateVersionRef.current,
+            timestamp: now,
+          };
 
-        if (mqttClientRef.current && mqttClientRef.current.connected) {
-          hostOfflineSince = 0;
-          try {
-            mqttClientRef.current.publish(hostCtrlTopic, JSON.stringify(hbMsg));
-          } catch {}
-        } else {
-          if (hostOfflineSince === 0) {
-            hostOfflineSince = now;
-          } else if (now - hostOfflineSince >= 15000) {
-            hostOfflineSince = now;
-            activeBrokerUrl = activeBrokerUrl === PRIMARY_BROKER ? FALLBACK_BROKER : PRIMARY_BROKER;
-            setupMqttClient(activeBrokerUrl);
+          if (wsRelayBaseUrl) {
+            if (wsClientRef.current && wsClientRef.current.readyState === WebSocket.OPEN) {
+              hostOfflineSince = 0;
+              try {
+                wsClientRef.current.send(JSON.stringify(hbMsg));
+              } catch {}
+            } else {
+              if (hostOfflineSince === 0) {
+                hostOfflineSince = now;
+              } else if (now - hostOfflineSince >= 15000 && !wsReconnectTimer) {
+                hostOfflineSince = now;
+                setupWebSocketClient();
+              }
+            }
+          } else if (mqttClientRef.current && mqttClientRef.current.connected) {
+            hostOfflineSince = 0;
+            try {
+              mqttClientRef.current.publish(hostCtrlTopic, JSON.stringify(hbMsg));
+            } catch {}
+          } else {
+            if (hostOfflineSince === 0) {
+              hostOfflineSince = now;
+            } else if (now - hostOfflineSince >= 15000) {
+              hostOfflineSince = now;
+              activeBrokerUrl = activeBrokerUrl === PRIMARY_BROKER ? FALLBACK_BROKER : PRIMARY_BROKER;
+              setupMqttClient(activeBrokerUrl);
+            }
           }
-        }
 
-        if (broadcastChannelRef.current) {
-          try {
-            broadcastChannelRef.current.postMessage(hbMsg);
-          } catch {}
-        }
-      }, 2500);
+          if (broadcastChannelRef.current) {
+            try {
+              broadcastChannelRef.current.postMessage(hbMsg);
+            } catch {}
+          }
+        },
+        wsRelayBaseUrl ? 3500 : 2500
+      );
 
       // Host: Prune inactive clients older than 20 seconds
       inactivePruneTimer = setInterval(() => {
@@ -1245,20 +1509,22 @@ export function usePeerSync({
         }
       }, 4000);
     } else {
-      // Client: Watchdog, ping, version reconciliation & broker failover loop
+      // Client: Watchdog, ping, version reconciliation & failover loop
       watchdogTimer = setInterval(() => {
         if (isDestroyed || isKickedRef.current) return;
         const now = Date.now();
 
-        if (mqttClientRef.current && mqttClientRef.current.connected) {
-          try {
-            mqttClientRef.current.publish(
-              clientActionTopic,
-              JSON.stringify({ type: 'PING', clientId: myClientId, timestamp: now } satisfies PeerMessage)
-            );
-          } catch {}
+        const isCloudOpen = wsRelayBaseUrl
+          ? Boolean(wsClientRef.current && wsClientRef.current.readyState === WebSocket.OPEN)
+          : Boolean(mqttClientRef.current && mqttClientRef.current.connected);
 
-          // If connected to MQTT but live Host state hasn't arrived yet, keep requesting
+        if (isCloudOpen) {
+          publishToCloud(cleanRoom, 'client/action', {
+            type: 'PING',
+            clientId: myClientId,
+            timestamp: now,
+          });
+
           if (!hasAppliedLiveStateRef.current && now - setupStartedAt > 2500) {
             requestState();
           }
@@ -1268,12 +1534,15 @@ export function usePeerSync({
           lastHostSeenRef.current > 0 ? now - lastHostSeenRef.current : now - setupStartedAt;
 
         if (silentDuration >= 18000) {
-          // Prolonged silence (split-brain broker or dead silent WebSocket): force broker cycle & fresh socket
           setStatus('connecting');
           setLatency(null);
           setErrorMessage('正在切換同步節點並重新連線...');
-          activeBrokerUrl = activeBrokerUrl === PRIMARY_BROKER ? FALLBACK_BROKER : PRIMARY_BROKER;
-          setupMqttClient(activeBrokerUrl);
+          if (wsRelayBaseUrl) {
+            setupWebSocketClient();
+          } else {
+            activeBrokerUrl = activeBrokerUrl === PRIMARY_BROKER ? FALLBACK_BROKER : PRIMARY_BROKER;
+            setupMqttClient(activeBrokerUrl);
+          }
         } else if (
           (lastHostSeenRef.current > 0 && silentDuration > 10000) ||
           (lastHostSeenRef.current === 0 && silentDuration > 12000)
@@ -1283,12 +1552,24 @@ export function usePeerSync({
           setErrorMessage('與計分板通訊暫停，正在重新同步...');
           requestState();
         }
-      }, 3000);
+      }, 3500);
     }
 
     // 4. Mobile & Desktop Wake/Visibility Lifecycle Handlers
     const handleWakeSync = () => {
       if (isDestroyed) return;
+      if (wsRelayBaseUrl) {
+        if (!wsClientRef.current || wsClientRef.current.readyState !== WebSocket.OPEN) {
+          wsBackoffMs = 1500;
+          setupWebSocketClient();
+        } else if (isHost) {
+          broadcastState();
+        } else {
+          requestState();
+        }
+        return;
+      }
+
       if (!isHost) {
         if (!mqttClientRef.current || !mqttClientRef.current.connected) {
           try {
@@ -1337,7 +1618,12 @@ export function usePeerSync({
         syncedStateVersionRef.current = -1;
         hasAppliedLiveStateRef.current = false;
       }
-      setupMqttClient(activeBrokerUrl);
+      if (wsRelayBaseUrl) {
+        wsBackoffMs = 1500;
+        setupWebSocketClient();
+      } else {
+        setupMqttClient(activeBrokerUrl);
+      }
       if (!isHost) {
         requestState();
       } else {
@@ -1354,11 +1640,25 @@ export function usePeerSync({
       if (heartbeatTimer) clearInterval(heartbeatTimer);
       if (inactivePruneTimer) clearInterval(inactivePruneTimer);
       if (watchdogTimer) clearInterval(watchdogTimer);
+      if (wsPingTimer) clearInterval(wsPingTimer);
+      if (wsReconnectTimer) clearTimeout(wsReconnectTimer);
       if (retainFlushTimerRef.current) {
         clearTimeout(retainFlushTimerRef.current);
         retainFlushTimerRef.current = null;
       }
       pendingRetainRef.current = null;
+
+      if (wsInstance) {
+        try {
+          wsInstance.onopen = null;
+          wsInstance.onmessage = null;
+          wsInstance.onerror = null;
+          wsInstance.onclose = null;
+          wsInstance.close(1000, 'cleanup');
+        } catch {}
+        wsInstance = null;
+      }
+      wsClientRef.current = null;
 
       if (client) {
         try {
@@ -1390,6 +1690,7 @@ export function usePeerSync({
     requestState,
     broadcastState,
     publishExtractedLogos,
+    publishToCloud,
     scheduleRetainedPublish,
   ]);
 

@@ -527,16 +527,16 @@ export const HomeRunAnimationOverlay: React.FC<HomeRunAnimationOverlayProps> = (
           className="relative flex flex-col items-center justify-center w-full h-full overflow-hidden"
           style={{ animation: containerOutroStyle }}
         >
-          {/* SVG Parabolic Flight Trajectory Arc (stays bright during arc & base bursts, dims when finale starts) */}
+          {/* SVG Parabolic Flight Trajectory Arc (plays once; dims when finale starts) */}
           <svg
-            key={`arc-${bubbleKey}`}
+            key="arc"
             viewBox="0 0 320 120"
             preserveAspectRatio="none"
             className="absolute inset-0 w-full h-full pointer-events-none"
             style={{ animation: `hrArcDimAfterBase 0.45s ease-out ${arcDimStart}s both` }}
           >
             <defs>
-              <linearGradient id={`hrArcGrad-${variant}-${bubbleKey}`} x1="0%" y1="100%" x2="100%" y2="0%">
+              <linearGradient id={`hrArcGrad-${variant}`} x1="0%" y1="100%" x2="100%" y2="0%">
                 <stop offset="0%" stopColor={safeColor} stopOpacity="0.2" />
                 <stop offset="55%" stopColor="#fde047" stopOpacity="0.95" />
                 <stop offset="100%" stopColor="#ffffff" stopOpacity="1" />
@@ -545,7 +545,7 @@ export const HomeRunAnimationOverlay: React.FC<HomeRunAnimationOverlayProps> = (
             <path
               d="M 18 112 Q 148 8 302 22"
               fill="none"
-              stroke={`url(#hrArcGrad-${variant}-${bubbleKey})`}
+              stroke={`url(#hrArcGrad-${variant})`}
               strokeWidth={isCompact ? '2.5' : '3'}
               strokeLinecap="round"
               strokeDasharray="360"
@@ -553,9 +553,9 @@ export const HomeRunAnimationOverlay: React.FC<HomeRunAnimationOverlayProps> = (
             />
           </svg>
 
-          {/* Occupied-Base Single-Layer Mini-Diamond Fireworks (1B Right -> 2B Top -> 3B Left) */}
+          {/* Occupied-Base Single-Layer Mini-Diamond Fireworks (1B Right -> 2B Top -> 3B Left, play once) */}
           {baseCount > 0 && (
-            <div key={`base-bursts-${bubbleKey}`} className="absolute inset-0 pointer-events-none opacity-75">
+            <div key="base-bursts" className="absolute inset-0 pointer-events-none opacity-75">
               {occupiedBaseIndices.map((baseIdx, orderIdx) => {
                 const pos = baseScreenPositions[baseIdx];
                 const delay = firstBaseStart + orderIdx * baseStagger;
@@ -613,7 +613,7 @@ export const HomeRunAnimationOverlay: React.FC<HomeRunAnimationOverlayProps> = (
             style={{ animation: `hrDiamondBreathe 2.6s ease-in-out ${finaleStart + 0.85}s infinite` }}
           >
             <div
-              key={`diamond-${bubbleKey}`}
+              key="diamond"
               className={`border border-amber-300/60 pointer-events-none ${
                 isBroadcast ? 'w-16 h-16' : isPreview ? 'w-24 h-24' : 'w-64 h-64 md:w-80 md:h-80'
               }`}
@@ -624,11 +624,8 @@ export const HomeRunAnimationOverlay: React.FC<HomeRunAnimationOverlayProps> = (
             />
           </div>
 
-          {/* Big Final Double-Diamond Fireworks (expand, freeze size before text shift/reveal, and breathe in brightness) */}
-          <div
-            key={`burst-${bubbleKey}`}
-            className="absolute inset-0 flex items-center justify-center pointer-events-none"
-          >
+          {/* Big Final Double-Diamond Fireworks (diamonds pop once & breathe; only sparks repeat when locked) */}
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
             <div
               className="absolute inset-0 flex items-center justify-center"
               style={{ animation: `hrDiamondBreathe 2.4s ease-in-out ${finaleStart + 0.8}s infinite` }}
@@ -655,22 +652,27 @@ export const HomeRunAnimationOverlay: React.FC<HomeRunAnimationOverlayProps> = (
                 }}
               />
             </div>
-            {sparkAngles.map((deg, idx) => (
-              <div
-                key={`spark-${idx}`}
-                className={`absolute origin-bottom rounded-full ${
-                  isBroadcast ? 'w-[1.5px] h-3' : isPreview ? 'w-[2px] h-4' : 'w-[2.5px] h-9'
-                }`}
-                style={
-                  {
-                    background: idx % 2 === 0 ? '#fde047' : safeColor,
-                    '--ray-deg': `${deg}deg`,
-                    '--ray-dist': sparkDist,
-                    animation: `hrSparkRayOut 0.95s cubic-bezier(0.16, 1, 0.3, 1) ${finaleStart + (idx % 3) * 0.06}s both`,
-                  } as React.CSSProperties
-                }
-              />
-            ))}
+            <div key={`sparks-${bubbleKey}`} className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              {sparkAngles.map((deg, idx) => {
+                const sparkDelay = (bubbleKey > 0 ? 0 : finaleStart) + (idx % 3) * 0.06;
+                return (
+                  <div
+                    key={`spark-${idx}`}
+                    className={`absolute origin-bottom rounded-full ${
+                      isBroadcast ? 'w-[1.5px] h-3' : isPreview ? 'w-[2px] h-4' : 'w-[2.5px] h-9'
+                    }`}
+                    style={
+                      {
+                        background: idx % 2 === 0 ? '#fde047' : safeColor,
+                        '--ray-deg': `${deg}deg`,
+                        '--ray-dist': sparkDist,
+                        animation: `hrSparkRayOut 0.95s cubic-bezier(0.16, 1, 0.3, 1) ${sparkDelay}s both`,
+                      } as React.CSSProperties
+                    }
+                  />
+                );
+              })}
+            </div>
           </div>
 
           {/* Center Championship Typography & Classic Beat Reveal */}

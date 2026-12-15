@@ -1501,7 +1501,7 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
                   className="flex-[3] bg-gray-700 hover:bg-gray-800 text-white font-bold py-2 px-2 rounded shadow transition-transform active:scale-95 text-sm sm:text-base whitespace-nowrap"
                   onClick={() => dispatch({ type: 'RESET_COUNT' })}
                 >
-                  {language === 'en' ? 'Reset Count' : language === 'zh' ? '重置好壞球' : 'カウントリセット'}
+                  {language === 'en' ? 'Reset Count' : language === 'zh' ? '重置好壞球' : 'リセット'}
                 </button>
                 <button 
                   className="flex-[2] bg-amber-600 hover:bg-amber-700 text-white font-bold py-2 px-2 rounded shadow transition-transform active:scale-95 text-sm sm:text-base whitespace-nowrap"
@@ -1734,7 +1734,7 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
                   className="flex-[3] bg-gray-700 hover:bg-gray-800 text-white font-bold py-2 px-2 rounded shadow transition-transform active:scale-95 text-sm sm:text-base whitespace-nowrap"
                   onClick={() => dispatch({ type: 'RESET_COUNT' })}
                 >
-                  {language === 'en' ? 'Reset Count' : language === 'zh' ? '重置好壞球' : 'カウントリセット'}
+                  {language === 'en' ? 'Reset Count' : language === 'zh' ? '重置好壞球' : 'リセット'}
                 </button>
                 <button 
                   className="flex-[2] bg-amber-600 hover:bg-amber-700 text-white font-bold py-2 px-2 rounded shadow transition-transform active:scale-95 text-sm sm:text-base whitespace-nowrap"

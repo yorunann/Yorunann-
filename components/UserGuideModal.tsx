@@ -820,6 +820,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
   onPrepareStep,
 }) => {
   const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null);
+  const [showInfoPage, setShowInfoPage] = useState(false);
   const [stepIndex, setStepIndex] = useState(0);
   const [spotlightRect, setSpotlightRect] = useState<SpotlightRect | null>(null);
   const [viewport, setViewport] = useState(() => ({
@@ -834,6 +835,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
 
   const handleCloseAll = useCallback(() => {
     setActiveCategoryId(null);
+    setShowInfoPage(false);
     setStepIndex(0);
     setSpotlightRect(null);
     didScrollKeyRef.current = '';
@@ -843,6 +845,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
 
   const handleBackToMenu = useCallback(() => {
     setActiveCategoryId(null);
+    setShowInfoPage(false);
     setStepIndex(0);
     setSpotlightRect(null);
     didScrollKeyRef.current = '';
@@ -853,6 +856,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
   useEffect(() => {
     if (!isOpen) {
       setActiveCategoryId(null);
+      setShowInfoPage(false);
       setStepIndex(0);
       setSpotlightRect(null);
       didScrollKeyRef.current = '';
@@ -982,7 +986,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
-        if (activeCategory) {
+        if (activeCategory || showInfoPage) {
           handleBackToMenu();
         } else {
           handleCloseAll();
@@ -1006,7 +1010,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [isOpen, activeCategory, stepIndex, handleBackToMenu, handleCloseAll]);
+  }, [isOpen, activeCategory, showInfoPage, stepIndex, handleBackToMenu, handleCloseAll]);
 
   if (!isOpen) return null;
 
@@ -1301,7 +1305,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
     );
   }
 
-  // MODE B: ONE-PAGE 5x2 GUIDE MENU
+  // MODE B: ONE-PAGE 5x2 GUIDE MENU (or INLINE INFO PAGE)
   return (
     <AnimatePresence>
       <div
@@ -1319,15 +1323,30 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
           {/* Header */}
           <div className="flex justify-between items-center px-5 py-4 border-b border-slate-200 bg-slate-50 shrink-0">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm shrink-0">
-                <BookOpen size={19} />
-              </div>
+              {showInfoPage ? (
+                <button
+                  type="button"
+                  onClick={() => setShowInfoPage(false)}
+                  className="w-9 h-9 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                  title={lang === 'en' ? 'Back to Guide' : lang === 'ja' ? 'ガイド一覧へ戻る' : '返回指南目錄'}
+                >
+                  <ArrowLeft size={19} />
+                </button>
+              ) : (
+                <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                  <BookOpen size={19} />
+                </div>
+              )}
               <div>
                 <h2 className="text-lg sm:text-xl font-black text-slate-900 leading-tight">
-                  {lang === 'en' ? 'Interactive User Guide' : lang === 'ja' ? 'インタラクティブ操作ガイド' : '使用指南與互動導覽'}
+                  {showInfoPage
+                    ? (lang === 'en' ? '10. Creator Info' : lang === 'ja' ? '10. 制作・情報' : '10. 資訊')
+                    : (lang === 'en' ? 'Interactive User Guide' : lang === 'ja' ? 'インタラクティブ操作ガイド' : '使用指南與互動導覽')}
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  {lang === 'en'
+                  {showInfoPage
+                    ? (lang === 'en' ? 'Creator credits & external links' : lang === 'ja' ? '制作クレジット・リンク' : '製作資訊與相關連結')
+                    : lang === 'en'
                     ? 'Select any topic below to start a step-by-step spotlight walkthrough'
                     : lang === 'ja'
                     ? '下の10項目から選ぶと、該当箇所をハイライトして手順を案内します'
@@ -1345,19 +1364,128 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
             </button>
           </div>
 
-          {/* 5x2 One-Page Grid */}
-          <div className="p-4 sm:p-6 overflow-y-auto flex-1 bg-slate-50/40">
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 sm:gap-3.5">
-              {GUIDE_CATEGORIES.map((cat) => {
-                const Icon = cat.icon;
-                if (cat.id === 'info') {
+          {showInfoPage ? (
+            /* INLINE INFO PAGE */
+            <div className="p-6 sm:p-10 overflow-y-auto flex-1 bg-slate-50/40 flex items-center justify-center">
+              <div className="w-full max-w-md bg-white border-2 border-slate-200 rounded-3xl shadow-sm p-6 sm:p-8 text-center space-y-6">
+                <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-slate-600/15 to-zinc-500/20 text-slate-700 flex items-center justify-center">
+                  <Info size={28} />
+                </div>
+
+                <div className="space-y-1.5">
+                  <p className="text-base sm:text-lg font-black text-slate-900">
+                    {lang === 'en'
+                      ? 'Created & Designed by Yorunann'
+                      : lang === 'ja'
+                      ? '制作・デザイン：Yorunann'
+                      : '製作、設計與發想：Yorunann'}
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-center gap-4 pt-1">
+                  <a
+                    href="https://www.instagram.com/yorunann/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Instagram @yorunann"
+                    aria-label="Instagram @yorunann"
+                    className="w-14 h-14 rounded-2xl bg-gradient-to-br from-pink-500 to-purple-600 hover:from-pink-400 hover:to-purple-500 text-white flex items-center justify-center shadow-md transition-transform hover:scale-105 active:scale-95"
+                  >
+                    <Instagram size={26} />
+                  </a>
+                  <a
+                    href="https://github.com/yorunann"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="GitHub @yorunann"
+                    aria-label="GitHub @yorunann"
+                    className="w-14 h-14 rounded-2xl bg-slate-800 hover:bg-slate-900 text-white flex items-center justify-center shadow-md transition-transform hover:scale-105 active:scale-95"
+                  >
+                    <Github size={26} />
+                  </a>
+                </div>
+              </div>
+            </div>
+          ) : (
+            /* 5x2 One-Page Grid */
+            <div className="p-4 sm:p-6 overflow-y-auto flex-1 bg-slate-50/40">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 sm:gap-3.5">
+                {GUIDE_CATEGORIES.map((cat) => {
+                  const Icon = cat.icon;
+                  if (cat.id === 'info') {
+                    return (
+                      <div
+                        key={cat.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => setShowInfoPage(true)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setShowInfoPage(true);
+                          }
+                        }}
+                        className="group relative flex flex-col justify-between text-left p-3.5 sm:p-4 rounded-2xl bg-white border-2 border-slate-300 hover:border-slate-500 transition-all duration-150 shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 cursor-pointer min-h-[132px] sm:min-h-[146px]"
+                      >
+                        <div className="flex items-start justify-between w-full gap-2">
+                          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-slate-500/20 to-zinc-500/20 text-slate-700 flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
+                            <Icon size={20} />
+                          </div>
+                          <span className="text-[10px] font-mono font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded-md">
+                            {cat.number}
+                          </span>
+                        </div>
+
+                        <div className="mt-2.5 space-y-1">
+                          <div className="font-black text-sm sm:text-[15px] text-slate-900 leading-snug group-hover:text-blue-700 transition-colors">
+                            {cat.title[lang]}
+                          </div>
+                          <p className="text-[11px] font-semibold text-slate-600 leading-snug">
+                            {cat.subtitle[lang]}
+                          </p>
+                        </div>
+
+                        <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center gap-2">
+                          <a
+                            href="https://www.instagram.com/yorunann/"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            title="Instagram @yorunann"
+                            aria-label="Instagram @yorunann"
+                            className="flex-1 h-8 rounded-xl bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-400 hover:to-purple-500 text-white flex items-center justify-center shadow-sm transition-transform hover:scale-[1.03] active:scale-95"
+                          >
+                            <Instagram size={16} />
+                          </a>
+                          <a
+                            href="https://github.com/yorunann"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            title="GitHub @yorunann"
+                            aria-label="GitHub @yorunann"
+                            className="flex-1 h-8 rounded-xl bg-slate-800 hover:bg-slate-900 text-white flex items-center justify-center shadow-sm transition-transform hover:scale-[1.03] active:scale-95"
+                          >
+                            <Github size={16} />
+                          </a>
+                        </div>
+                      </div>
+                    );
+                  }
+
                   return (
-                    <div
+                    <button
                       key={cat.id}
-                      className="flex flex-col justify-between text-left p-3.5 sm:p-4 rounded-2xl bg-white border-2 border-slate-300 shadow-sm min-h-[132px] sm:min-h-[146px]"
+                      type="button"
+                      onClick={() => {
+                        setShowInfoPage(false);
+                        setActiveCategoryId(cat.id);
+                        setStepIndex(0);
+                      }}
+                      className={`group relative flex flex-col justify-between text-left p-3.5 sm:p-4 rounded-2xl bg-white border-2 transition-all duration-150 shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 cursor-pointer min-h-[132px] sm:min-h-[146px] ${cat.accent.split(' ').filter(c => c.startsWith('border-') || c.startsWith('hover:')).join(' ')}`}
                     >
                       <div className="flex items-start justify-between w-full gap-2">
-                        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-slate-500/20 to-zinc-500/20 text-slate-700 flex items-center justify-center shrink-0">
+                        <div className={`w-10 h-10 rounded-xl bg-gradient-to-br flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${cat.accent.split(' ').filter(c => !c.startsWith('border-') && !c.startsWith('hover:')).join(' ')}`}>
                           <Icon size={20} />
                         </div>
                         <span className="text-[10px] font-mono font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded-md">
@@ -1365,101 +1493,61 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
                         </span>
                       </div>
 
-                      <div className="mt-2.5 space-y-1">
-                        <div className="font-black text-sm sm:text-[15px] text-slate-900 leading-snug">
+                      <div className="mt-3 space-y-1">
+                        <div className="font-black text-sm sm:text-[15px] text-slate-900 leading-snug group-hover:text-blue-700 transition-colors">
                           {cat.title[lang]}
                         </div>
-                        <p className="text-[11px] font-semibold text-slate-600 leading-snug">
+                        <p className="text-[11px] text-slate-500 leading-snug line-clamp-2">
                           {cat.subtitle[lang]}
                         </p>
                       </div>
 
-                      <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center gap-2">
-                        <a
-                          href="https://www.instagram.com/yorunann/"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          title="Instagram @yorunann"
-                          aria-label="Instagram @yorunann"
-                          className="flex-1 h-8 rounded-xl bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-400 hover:to-purple-500 text-white flex items-center justify-center shadow-sm transition-transform hover:scale-[1.03] active:scale-95"
-                        >
-                          <Instagram size={16} />
-                        </a>
-                        <a
-                          href="https://github.com/yorunann"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          title="GitHub @yorunann"
-                          aria-label="GitHub @yorunann"
-                          className="flex-1 h-8 rounded-xl bg-slate-800 hover:bg-slate-900 text-white flex items-center justify-center shadow-sm transition-transform hover:scale-[1.03] active:scale-95"
-                        >
-                          <Github size={16} />
-                        </a>
+                      <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] font-bold text-slate-400 group-hover:text-blue-600 transition-colors">
+                        <span>
+                          {lang === 'en'
+                            ? `${cat.steps.length} steps`
+                            : lang === 'ja'
+                            ? `${cat.steps.length} ステップ`
+                            : `${cat.steps.length} 個步驟`}
+                        </span>
+                        <ChevronRight size={13} className="transition-transform group-hover:translate-x-0.5" />
                       </div>
-                    </div>
+                    </button>
                   );
-                }
-
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveCategoryId(cat.id);
-                      setStepIndex(0);
-                    }}
-                    className={`group relative flex flex-col justify-between text-left p-3.5 sm:p-4 rounded-2xl bg-white border-2 transition-all duration-150 shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 cursor-pointer min-h-[132px] sm:min-h-[146px] ${cat.accent.split(' ').filter(c => c.startsWith('border-') || c.startsWith('hover:')).join(' ')}`}
-                  >
-                    <div className="flex items-start justify-between w-full gap-2">
-                      <div className={`w-10 h-10 rounded-xl bg-gradient-to-br flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${cat.accent.split(' ').filter(c => !c.startsWith('border-') && !c.startsWith('hover:')).join(' ')}`}>
-                        <Icon size={20} />
-                      </div>
-                      <span className="text-[10px] font-mono font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded-md">
-                        {cat.number}
-                      </span>
-                    </div>
-
-                    <div className="mt-3 space-y-1">
-                      <div className="font-black text-sm sm:text-[15px] text-slate-900 leading-snug group-hover:text-blue-700 transition-colors">
-                        {cat.title[lang]}
-                      </div>
-                      <p className="text-[11px] text-slate-500 leading-snug line-clamp-2">
-                        {cat.subtitle[lang]}
-                      </p>
-                    </div>
-
-                    <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] font-bold text-slate-400 group-hover:text-blue-600 transition-colors">
-                      <span>
-                        {lang === 'en'
-                          ? `${cat.steps.length} steps`
-                          : lang === 'ja'
-                          ? `${cat.steps.length} ステップ`
-                          : `${cat.steps.length} 個步驟`}
-                      </span>
-                      <ChevronRight size={13} className="transition-transform group-hover:translate-x-0.5" />
-                    </div>
-                  </button>
-                );
-              })}
+                })}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Footer */}
           <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-xs text-slate-500 shrink-0">
             <span>
-              {lang === 'en'
+              {showInfoPage
+                ? (lang === 'en' ? 'Click Back or press Esc to return to the guide menu.' : lang === 'ja' ? '「戻る」または Esc でガイド一覧に戻ります。' : '點擊返回圖示或按 Esc 可回到指南目錄。')
+                : lang === 'en'
                 ? 'Tip: Use ← / → arrow keys during spotlight tour, Esc to return.'
                 : lang === 'ja'
                 ? 'ヒント：案内中は ← / → キーでステップ移動、Esc で一覧に戻ります。'
                 : '小提示：導覽中可使用鍵盤 ← / → 切換步驟，按 Esc 返回目錄。'}
             </span>
-            <button
-              type="button"
-              onClick={handleCloseAll}
-              className="px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold transition-colors cursor-pointer"
-            >
-              {lang === 'en' ? 'Close' : lang === 'ja' ? '閉じる' : '關閉'}
-            </button>
+            <div className="flex items-center gap-2">
+              {showInfoPage && (
+                <button
+                  type="button"
+                  onClick={() => setShowInfoPage(false)}
+                  className="px-4 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold transition-colors cursor-pointer"
+                >
+                  {lang === 'en' ? 'Back' : lang === 'ja' ? '戻る' : '返回目錄'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleCloseAll}
+                className="px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold transition-colors cursor-pointer"
+              >
+                {lang === 'en' ? 'Close' : lang === 'ja' ? '閉じる' : '關閉'}
+              </button>
+            </div>
           </div>
         </motion.div>
       </div>
