@@ -8,6 +8,7 @@ import { createUniqueId, deduplicateTeamPlayers } from '../constants';
 import { getPitcherCount } from '../reducer';
 import { Play, Pause, RotateCcw, RotateCw, Eye, EyeOff, User, Trash2, Plus, PenTool, Tv, LayoutTemplate, Square, Image as ImageIcon, RefreshCw, ArrowDown, ArrowUp, GripVertical, Settings, Check, CircleDot, ChevronDown, ChevronUp, ChevronRight, X, Flame, FileSpreadsheet, Smartphone, Pencil, ArrowLeftRight } from 'lucide-react';
 import { ImageCropperModal } from './ImageCropperModal';
+import type { TourStepPrepareKey } from './UserGuideModal';
 import { 
   DndContext, 
   closestCenter, 
@@ -31,6 +32,7 @@ interface ControlsProps {
   dispatch: React.Dispatch<ActionType>;
   language?: 'en' | 'zh' | 'ja';
   onOpenRecordModal?: () => void;
+  tourStepTrigger?: { key: TourStepPrepareKey | null; seq: number };
 }
 
 const SortablePlayerRow = ({ 
@@ -410,7 +412,7 @@ const InningsAndRHEEditor: React.FC<{ state: GameState, dispatch: React.Dispatch
   );
 };
 
-const TeamEditor: React.FC<{ teamKey: 'home' | 'away', state: GameState, dispatch: React.Dispatch<ActionType>, language?: 'en' | 'zh' | 'ja' }> = ({ teamKey, state, dispatch, language = 'zh' }) => {
+const TeamEditor: React.FC<{ teamKey: 'home' | 'away', state: GameState, dispatch: React.Dispatch<ActionType>, language?: 'en' | 'zh' | 'ja', tourOpenLineupSeq?: number }> = ({ teamKey, state, dispatch, language = 'zh', tourOpenLineupSeq = 0 }) => {
   const globalTeam = state[teamKey === 'home' ? 'homeTeam' : 'awayTeam'];
   const [draft, setDraft] = React.useState<Team>(() => deduplicateTeamPlayers(globalTeam));
   const [cropModalOpen, setCropModalOpen] = useState(false);
@@ -424,6 +426,12 @@ const TeamEditor: React.FC<{ teamKey: 'home' | 'away', state: GameState, dispatc
 
   const [isLineupOpen, setIsLineupOpen] = useState(true);
   const [isBenchOpen, setIsBenchOpen] = useState(false);
+
+  useEffect(() => {
+    if (tourOpenLineupSeq > 0) {
+      setIsLineupOpen(true);
+    }
+  }, [tourOpenLineupSeq]);
 
   // Click anywhere outside interactive player rows/banner or press Escape to cancel selection / editing
   useEffect(() => {
@@ -740,7 +748,7 @@ const TeamEditor: React.FC<{ teamKey: 'home' | 'away', state: GameState, dispatc
       <div className="flex flex-col gap-2 mb-2 min-w-0">
         <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
            <div className="flex items-center gap-1 shrink-0">
-             <div className="flex flex-col gap-1">
+             <div data-tour={teamKey === 'away' ? 'roster-team-colors' : undefined} className="flex flex-col gap-1">
                <div className="flex items-center gap-1" title={language === 'en' ? 'Team Color' : language === 'zh' ? '隊伍色' : 'チーム色'}>
                  <input type="color" className="w-6 h-6 rounded cursor-pointer border-none p-0 shrink-0" value={draft.color} onChange={(e) => updateDraft('color', e.target.value)} />
                  <span className="text-[9px] text-gray-500 font-bold leading-none w-8">{language === 'en' ? 'TEAM' : language === 'zh' ? '隊伍' : 'チーム'}</span>
@@ -750,7 +758,7 @@ const TeamEditor: React.FC<{ teamKey: 'home' | 'away', state: GameState, dispatc
                  <span className="text-[9px] text-gray-500 font-bold leading-none w-8">{language === 'en' ? 'BASE' : language === 'zh' ? '壘包' : 'ベース'}</span>
                </div>
              </div>
-             <label className="cursor-pointer bg-white border rounded p-1 hover:bg-gray-50 h-full flex items-center justify-center shrink-0" title="Upload Logo">
+             <label data-tour={teamKey === 'away' ? 'roster-team-logo' : undefined} className="cursor-pointer bg-white border rounded p-1 hover:bg-gray-50 h-full flex items-center justify-center shrink-0" title="Upload Logo">
                {draft.logoUrl ? (
                  <img src={draft.logoUrl} alt="Logo" className={`w-4 h-4 ${draft.logoNoBorder ? 'object-contain' : 'object-cover rounded-full'}`} />
                ) : (
@@ -790,6 +798,7 @@ const TeamEditor: React.FC<{ teamKey: 'home' | 'away', state: GameState, dispatc
         
         <div className="flex flex-col gap-1 min-w-0 w-full">
             <input 
+              data-tour={teamKey === 'away' ? 'roster-team-name' : undefined}
               className="w-full border-2 border-slate-300 p-1.5 rounded text-sm font-bold text-black bg-white box-border min-w-0" 
               value={draft.name}
               onChange={(e) => updateDraft('name', e.target.value)}
@@ -919,7 +928,7 @@ const TeamEditor: React.FC<{ teamKey: 'home' | 'away', state: GameState, dispatc
       })()}
 
       {/* Lineup Editor */}
-      <div className="bg-white rounded border shadow-sm mt-2 overflow-hidden">
+      <div data-tour={teamKey === 'away' ? 'roster-lineup-section' : undefined} className="bg-white rounded border shadow-sm mt-2 overflow-hidden">
         <div 
           data-roster-interactive="true"
           data-roster-team={teamKey}
@@ -933,6 +942,7 @@ const TeamEditor: React.FC<{ teamKey: 'home' | 'away', state: GameState, dispatc
           </div>
           <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
             <button 
+              data-tour={teamKey === 'away' ? 'roster-lineup-add' : undefined}
               onClick={addLineupPlayer} 
               className="text-xs flex items-center bg-blue-600 hover:bg-blue-700 text-white font-medium px-2 py-1 rounded shadow-sm transition-colors active:scale-95"
             >
@@ -1061,6 +1071,7 @@ const TeamEditor: React.FC<{ teamKey: 'home' | 'away', state: GameState, dispatc
       {/* Paste Import Button below Bench */}
       <div className="mt-2">
         <button 
+          data-tour={teamKey === 'away' ? 'roster-paste-import' : undefined}
           onClick={() => setImportModalOpen(true)}
           className="w-full py-2 px-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded shadow flex items-center justify-center gap-2 transition-colors cursor-pointer"
         >
@@ -1102,7 +1113,7 @@ const TeamEditor: React.FC<{ teamKey: 'home' | 'away', state: GameState, dispatc
   );
 };
 
-export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, language = 'zh', onOpenRecordModal }) => {
+export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, language = 'zh', onOpenRecordModal, tourStepTrigger }) => {
   const [activeTab, setActiveTab] = useState<'controls' | 'info'>('controls');
   const [isSettingsOpen, setIsSettingsOpen] = useState(true);
   const [isFontSizesOpen, setIsFontSizesOpen] = useState(true);
@@ -1112,6 +1123,36 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
   const [isWalkModalOpen, setIsWalkModalOpen] = useState(false);
   const [isOutModalOpen, setIsOutModalOpen] = useState(false);
   const [isWpPbModalOpen, setIsWpPbModalOpen] = useState(false);
+  const [tourOpenLineupSeq, setTourOpenLineupSeq] = useState(0);
+
+  useEffect(() => {
+    const key = tourStepTrigger?.key;
+    if (!key) return;
+    if (
+      key.startsWith('roster-') ||
+      key === 'sub-player' ||
+      key === 'sub-position'
+    ) {
+      setActiveTab('info');
+      if (key === 'roster-game-info') {
+        setIsGameInfoOpen(true);
+      }
+      if (key === 'roster-count' || key === 'sub-player' || key === 'sub-position') {
+        setTourOpenLineupSeq(s => s + 1);
+      }
+    } else if (
+      key.startsWith('game-') ||
+      key === 'sub-console' ||
+      key === 'tool-timer' ||
+      key === 'mode-lineup' ||
+      key === 'mode-rhe'
+    ) {
+      setActiveTab('controls');
+      if (key === 'tool-timer' || key === 'mode-lineup' || key === 'mode-rhe') {
+        setIsSettingsOpen(true);
+      }
+    }
+  }, [tourStepTrigger?.key, tourStepTrigger?.seq]);
 
   const [pitcherSubModalState, setPitcherSubModalState] = useState<{
     isOpen: boolean;
@@ -1388,7 +1429,7 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
             
             {/* Left Column (Count Controls) */}
             <div className="flex flex-col gap-2 h-full">
-              <div className="flex flex-1 min-h-[44px]">
+              <div data-tour="game-count-ball" className="flex flex-1 min-h-[44px]">
                 <button 
                   className="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-2 rounded-l shadow flex-1 flex flex-col items-center justify-center transition-transform active:scale-95"
                   onClick={() => dispatch({ type: 'INCREMENT_BALL' })}
@@ -1404,7 +1445,7 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
                   -
                 </button>
               </div>
-              <div className="flex flex-1 min-h-[44px]">
+              <div data-tour="game-count-strike" className="flex flex-1 min-h-[44px]">
                 <button 
                   className="bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-2 px-2 rounded-l shadow flex-1 flex flex-col items-center justify-center transition-transform active:scale-95"
                   onClick={() => dispatch({ type: 'INCREMENT_STRIKE' })}
@@ -1420,7 +1461,7 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
                   -
                 </button>
               </div>
-              <div className="flex flex-1 min-h-[44px]">
+              <div data-tour="game-count-out" className="flex flex-1 min-h-[44px]">
                 <button 
                   className="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-2 rounded-l shadow flex-1 flex flex-col items-center justify-center transition-transform active:scale-95"
                   onClick={() => {
@@ -1439,7 +1480,7 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
                   -
                 </button>
               </div>
-              <div className="flex gap-2 w-full flex-1 min-h-[44px]">
+              <div data-tour="game-count-extra" className="flex gap-2 w-full flex-1 min-h-[44px]">
                 <button 
                   className="flex-[3] bg-gray-700 hover:bg-gray-800 text-white font-bold py-2 px-2 rounded shadow transition-transform active:scale-95 text-sm sm:text-base whitespace-nowrap"
                   onClick={() => dispatch({ type: 'RESET_COUNT' })}
@@ -1473,7 +1514,7 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
               {/* HR & Undo */}
               <div className="flex gap-4 pt-2 items-stretch h-[60px] shrink-0">
                 <div className="flex-1 flex justify-center items-center">
-                  <div className="relative w-14 h-14 shrink-0 group">
+                  <div data-tour="game-hr" className="relative w-14 h-14 shrink-0 group">
                     {hrState === 'playing' && (
                         <svg className="absolute inset-[-4px] w-[64px] h-[64px] -rotate-90 pointer-events-none rounded-full" style={{ zIndex: 10 }}>
                             <circle cx="32" cy="32" r="30" stroke="transparent" strokeWidth="4" fill="none" />
@@ -1499,6 +1540,7 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
                 </div>
                 <div className="flex-1 flex gap-1.5">
                   <button 
+                    data-tour="game-undo"
                     className="flex-1 bg-gray-600 hover:bg-gray-700 text-white font-semibold py-2 px-2 rounded text-xs shadow-md flex items-center justify-center gap-1 transition-transform active:scale-95"
                     onClick={() => dispatch({ type: 'UNDO' })}
                     title={language === 'en' ? 'Undo (Ctrl+Z)' : language === 'zh' ? '復原 (Ctrl+Z)' : '元に戻す (Ctrl+Z)'}
@@ -1506,6 +1548,7 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
                     <RotateCcw size={14} /> {language === 'en' ? 'Undo' : language === 'zh' ? '復原' : '戻す'}
                   </button>
                   <button 
+                    data-tour="game-redo"
                     className="flex-1 bg-gray-600 hover:bg-gray-700 text-white font-semibold py-2 px-2 rounded text-xs shadow-md flex items-center justify-center gap-1 transition-transform active:scale-95"
                     onClick={() => dispatch({ type: 'REDO' })}
                     title={language === 'en' ? 'Redo (Ctrl+Y)' : language === 'zh' ? '重做 (Ctrl+Y)' : 'やり直す (Ctrl+Y)'}
@@ -1519,24 +1562,28 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
             {/* Right Column (Event Controls) */}
             <div className="flex flex-col gap-2 h-full">
               <button 
+                data-tour="game-outs"
                 className="w-full flex-1 min-h-[44px] bg-red-600 hover:bg-red-700 text-white font-bold py-2 rounded shadow transition-transform active:scale-95 text-sm text-center"
                 onClick={() => setIsOutModalOpen(true)}
               >
                 {language === 'en' ? 'Batter Out' : language === 'zh' ? '打者出局' : '打者アウト'}
               </button>
               <button 
+                data-tour="game-hit-btn"
                 className="w-full flex-1 min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded shadow transition-transform active:scale-95 text-sm text-center"
                 onClick={() => dispatch({ type: 'SINGLE' })}
               >
                 {language === 'en' ? '1B / Single' : language === 'zh' ? '一壘安' : 'シングル (1B)'}
               </button>
               <button 
+                data-tour="game-hit-btn"
                 className="w-full flex-1 min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded shadow transition-transform active:scale-95 text-sm text-center"
                 onClick={() => dispatch({ type: 'DOUBLE' })}
               >
                 {language === 'en' ? '2B / Double' : language === 'zh' ? '二壘安' : 'ツーベース (2B)'}
               </button>
               <button 
+                data-tour="game-hit-btn"
                 className="w-full flex-1 min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded shadow transition-transform active:scale-95 text-sm text-center"
                 onClick={() => dispatch({ type: 'TRIPLE' })}
               >
@@ -1544,12 +1591,14 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
               </button>
               <div className="flex gap-2 w-full flex-1 min-h-[44px]">
                 <button 
+                  data-tour="game-onbase"
                   className="flex-[2] bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 rounded shadow transition-transform active:scale-95 text-sm"
                   onClick={() => setIsWalkModalOpen(true)}
                 >
                   {language === 'en' ? 'On-Base' : language === 'zh' ? '上壘' : '出塁'}
                 </button>
                 <button 
+                  data-tour="game-advance"
                   className="flex-[1] bg-orange-600 hover:bg-orange-700 text-white font-semibold py-2 rounded text-sm shadow-md transition-transform active:scale-95"
                   onClick={() => setIsWpPbModalOpen(true)}
                   title={language === 'en' ? 'Advance Bases (WP / PB / Balk)' : language === 'zh' ? '進壘 (暴投 / 捕逸 / 犯規)' : '進塁 (暴投 / 捕逸 / ボーク)'}
@@ -1574,7 +1623,7 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
                     {language === 'en' ? 'Pitch -1' : language === 'zh' ? '用球數-1' : '球数-1'}
                   </button>
                 </div>
-                <div className="flex-1 flex items-center gap-1 bg-white border rounded px-1.5 shrink-0">
+                <div data-tour="game-inning" className="flex-1 flex items-center gap-1 bg-white border rounded px-1.5 shrink-0">
                    <span className="text-xs font-bold text-gray-500 shrink-0">INN:</span>
                    <input 
                       type="number" 
@@ -1607,7 +1656,7 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
             ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-3 sm:gap-x-4 gap-y-2">
               {/* Row 1 Left: Ball */}
-              <div className="flex min-h-[44px] md:col-start-1 md:row-start-1">
+              <div data-tour="game-count-ball" className="flex min-h-[44px] md:col-start-1 md:row-start-1">
                 <button 
                   className="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-2 rounded-l shadow flex-1 flex flex-col items-center justify-center transition-transform active:scale-95"
                   onClick={() => dispatch({ type: 'INCREMENT_BALL' })}
@@ -1625,7 +1674,7 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
               </div>
 
               {/* Row 2 Left: Strike */}
-              <div className="flex min-h-[44px] md:col-start-1 md:row-start-2">
+              <div data-tour="game-count-strike" className="flex min-h-[44px] md:col-start-1 md:row-start-2">
                 <button 
                   className="bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-2 px-2 rounded-l shadow flex-1 flex flex-col items-center justify-center transition-transform active:scale-95"
                   onClick={() => dispatch({ type: 'INCREMENT_STRIKE' })}
@@ -1643,7 +1692,7 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
               </div>
 
               {/* Row 3 Left: Out */}
-              <div className="flex min-h-[44px] md:col-start-1 md:row-start-3">
+              <div data-tour="game-count-out" className="flex min-h-[44px] md:col-start-1 md:row-start-3">
                 <button 
                   className="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-2 rounded-l shadow flex-1 flex flex-col items-center justify-center transition-transform active:scale-95"
                   onClick={() => {
@@ -1664,7 +1713,7 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
               </div>
 
               {/* Row 4 Left: Reset Count & Foul */}
-              <div className="flex gap-2 w-full min-h-[44px] md:col-start-1 md:row-start-4">
+              <div data-tour="game-count-extra" className="flex gap-2 w-full min-h-[44px] md:col-start-1 md:row-start-4">
                 <button 
                   className="flex-[3] bg-gray-700 hover:bg-gray-800 text-white font-bold py-2 px-2 rounded shadow transition-transform active:scale-95 text-sm sm:text-base whitespace-nowrap"
                   onClick={() => dispatch({ type: 'RESET_COUNT' })}
@@ -1699,7 +1748,7 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
               {/* Row 6 Left: HR & Undo / Redo */}
               <div className="flex gap-4 items-stretch h-[60px] md:col-start-1 md:row-start-6">
                 <div className="flex-1 flex justify-center items-center">
-                  <div className="relative w-14 h-14 shrink-0 group">
+                  <div data-tour="game-hr" className="relative w-14 h-14 shrink-0 group">
                     {hrState === 'playing' && (
                         <svg className="absolute inset-[-4px] w-[64px] h-[64px] -rotate-90 pointer-events-none rounded-full" style={{ zIndex: 10 }}>
                             <circle cx="32" cy="32" r="30" stroke="transparent" strokeWidth="4" fill="none" />
@@ -1725,6 +1774,7 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
                 </div>
                 <div className="flex-1 flex gap-1.5">
                   <button 
+                    data-tour="game-undo"
                     className="flex-1 bg-gray-600 hover:bg-gray-700 text-white font-semibold py-2 px-2 rounded text-xs shadow-md flex items-center justify-center gap-1 transition-transform active:scale-95"
                     onClick={() => dispatch({ type: 'UNDO' })}
                     title={language === 'en' ? 'Undo (Ctrl+Z)' : language === 'zh' ? '復原 (Ctrl+Z)' : '元に戻す (Ctrl+Z)'}
@@ -1732,6 +1782,7 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
                     <RotateCcw size={14} /> {language === 'en' ? 'Undo' : language === 'zh' ? '復原' : '戻す'}
                   </button>
                   <button 
+                    data-tour="game-redo"
                     className="flex-1 bg-gray-600 hover:bg-gray-700 text-white font-semibold py-2 px-2 rounded text-xs shadow-md flex items-center justify-center gap-1 transition-transform active:scale-95"
                     onClick={() => dispatch({ type: 'REDO' })}
                     title={language === 'en' ? 'Redo (Ctrl+Y)' : language === 'zh' ? '重做 (Ctrl+Y)' : 'やり直す (Ctrl+Y)'}
@@ -1742,7 +1793,7 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
               </div>
 
               {/* Row 7 Left: Stretched Inning Control (moved below HR/Undo/Redo) */}
-              <div className="flex items-center gap-2 bg-white border border-gray-300 rounded-lg px-2.5 py-1.5 shadow-sm h-full min-h-[48px] w-full md:col-start-1 md:row-start-7">
+              <div data-tour="game-inning" className="flex items-center gap-2 bg-white border border-gray-300 rounded-lg px-2.5 py-1.5 shadow-sm h-full min-h-[48px] w-full md:col-start-1 md:row-start-7">
                 <span className="text-xs font-bold text-gray-500 shrink-0">INN:</span>
                 <input 
                   type="number" 
@@ -1771,7 +1822,7 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
               </div>
 
               {/* Row 1 Right: Flyout & Groundout */}
-              <div className="flex gap-2 w-full min-h-[44px] md:col-start-2 md:row-start-1">
+              <div data-tour="game-outs" className="flex gap-2 w-full min-h-[44px] md:col-start-2 md:row-start-1">
                 <button 
                   className="flex-1 bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-2 rounded shadow transition-transform active:scale-95 text-sm text-center"
                   onClick={() => dispatch({ type: 'BATTER_OUT', outType: '高飛' })}
@@ -1788,6 +1839,7 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
 
               {/* Row 2 Right: 1B */}
               <button 
+                data-tour="game-hit-btn"
                 className="w-full min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded shadow transition-transform active:scale-95 text-sm text-center md:col-start-2 md:row-start-2"
                 onClick={() => dispatch({ type: 'SINGLE' })}
               >
@@ -1796,6 +1848,7 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
 
               {/* Row 3 Right: 2B */}
               <button 
+                data-tour="game-hit-btn"
                 className="w-full min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded shadow transition-transform active:scale-95 text-sm text-center md:col-start-2 md:row-start-3"
                 onClick={() => dispatch({ type: 'DOUBLE' })}
               >
@@ -1804,6 +1857,7 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
 
               {/* Row 4 Right: 3B */}
               <button 
+                data-tour="game-hit-btn"
                 className="w-full min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded shadow transition-transform active:scale-95 text-sm text-center md:col-start-2 md:row-start-4"
                 onClick={() => dispatch({ type: 'TRIPLE' })}
               >
@@ -1811,7 +1865,7 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
               </button>
 
               {/* Rows 5-6 Right: Direct On-Base Frame (Blue border, 2x3 buttons) */}
-              <div className="w-full h-full border-2 border-blue-500 rounded-lg p-1.5 bg-blue-50/30 grid grid-cols-3 grid-rows-2 gap-1.5 md:col-start-2 md:row-start-5 md:row-span-2">
+              <div data-tour="game-onbase" className="w-full h-full border-2 border-blue-500 rounded-lg p-1.5 bg-blue-50/30 grid grid-cols-3 grid-rows-2 gap-1.5 md:col-start-2 md:row-start-5 md:row-span-2">
                 <button
                   className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded text-xs sm:text-sm shadow-sm transition-transform active:scale-95 flex items-center justify-center px-1"
                   onClick={() => handleConfirmWalk('四壞')}
@@ -1857,7 +1911,7 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
               </div>
 
               {/* Row 7 Right: Direct Advance Frame (Orange border, 3 buttons) */}
-              <div className="w-full h-full min-h-[48px] border-2 border-orange-500 rounded-lg p-1.5 bg-orange-50/30 grid grid-cols-3 gap-1.5 md:col-start-2 md:row-start-7">
+              <div data-tour="game-advance" className="w-full h-full min-h-[48px] border-2 border-orange-500 rounded-lg p-1.5 bg-orange-50/30 grid grid-cols-3 gap-1.5 md:col-start-2 md:row-start-7">
                 <button
                   className="bg-orange-600 hover:bg-orange-700 text-white font-bold rounded text-xs sm:text-sm shadow-sm transition-transform active:scale-95 flex items-center justify-center px-1"
                   onClick={() => dispatch({ type: 'WILD_PITCH', subType: 'WP' })}
@@ -1884,7 +1938,7 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
             )}
 
             {/* Current Matchup Duel & Substitutions Card (Moved below HR and Pitch Count) */}
-            <div className="bg-white rounded-xl border border-gray-200 p-3 sm:p-3.5 shadow-sm space-y-2.5">
+            <div data-tour="sub-matchup" className="bg-white rounded-xl border border-gray-200 p-3 sm:p-3.5 shadow-sm space-y-2.5">
               <div className="flex items-center justify-between border-b pb-2">
                 <span className="text-xs font-black text-gray-800 flex items-center gap-1.5">
                   <span>{language === 'zh' ? '現正投打對決' : language === 'ja' ? '現在の対決' : 'Current Matchup'}</span>
@@ -1994,7 +2048,7 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
                <div className="space-y-3">
              
              {/* Timer Controls */}
-             <div className="bg-white p-2 rounded border shadow-sm flex flex-col space-y-2">
+             <div data-tour="tool-timer" className="bg-white p-2 rounded border shadow-sm flex flex-col space-y-2">
                <div className="flex justify-between items-center">
                  <label className="block text-xs text-gray-500 font-bold">{language === 'en' ? 'PITCH TIMER (Long Press Display to Reset)' : language === 'zh' ? 'PITCH TIMER 投球計時器 (長按重置)' : 'ピッチクロック (長押しでリセット)'}</label>
                </div>
@@ -2042,6 +2096,7 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
                      <span>{language === 'en' ? 'Default' : language === 'zh' ? '預設' : '基本'}</span>
                   </button>
                   <button 
+                    data-tour="mode-lineup"
                     className={`flex-1 flex items-center justify-center space-x-1 px-2 py-2 rounded border text-xs transition-colors ${state.displayMode === 'lineup' ? 'bg-purple-100 border-purple-300 text-purple-800 font-bold' : 'bg-white border-gray-300 text-gray-500'}`}
                     onClick={() => dispatch({type: 'SET_DISPLAY_MODE', mode: 'lineup'})}
                   >
@@ -2049,6 +2104,7 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
                      <span>{language === 'en' ? 'Lineup' : language === 'zh' ? '打線' : '打順'}</span>
                   </button>
                   <button 
+                    data-tour="mode-rhe"
                     className={`flex-1 flex items-center justify-center space-x-1 px-2 py-2 rounded border text-xs transition-colors ${state.displayMode === 'rhe' ? 'bg-emerald-100 border-emerald-300 text-emerald-800 font-bold' : 'bg-white border-gray-300 text-gray-500'}`}
                     onClick={() => dispatch({type: 'SET_DISPLAY_MODE', mode: 'rhe'})}
                   >
@@ -2716,6 +2772,7 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
                 <h3 className="font-bold text-gray-700 text-sm uppercase tracking-wide">Team Configuration</h3>
                 <div className="flex gap-2">
                   <button 
+                    data-tour="roster-swap-teams"
                     onClick={() => dispatch({ type: 'SWAP_TEAMS' })}
                     className="flex items-center gap-1 bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold py-1 px-2 rounded shadow transition-colors"
                   >
@@ -2733,13 +2790,13 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {state.meta.swapSides ? (
                   <>
-                    <TeamEditor key="home" teamKey="home" state={state} dispatch={dispatch} language={language as 'en' | 'zh' | 'ja'} />
-                    <TeamEditor key="away" teamKey="away" state={state} dispatch={dispatch} language={language as 'en' | 'zh' | 'ja'} />
+                    <TeamEditor key="home" teamKey="home" state={state} dispatch={dispatch} language={language as 'en' | 'zh' | 'ja'} tourOpenLineupSeq={tourOpenLineupSeq} />
+                    <TeamEditor key="away" teamKey="away" state={state} dispatch={dispatch} language={language as 'en' | 'zh' | 'ja'} tourOpenLineupSeq={tourOpenLineupSeq} />
                   </>
                 ) : (
                   <>
-                    <TeamEditor key="away" teamKey="away" state={state} dispatch={dispatch} language={language as 'en' | 'zh' | 'ja'} />
-                    <TeamEditor key="home" teamKey="home" state={state} dispatch={dispatch} language={language as 'en' | 'zh' | 'ja'} />
+                    <TeamEditor key="away" teamKey="away" state={state} dispatch={dispatch} language={language as 'en' | 'zh' | 'ja'} tourOpenLineupSeq={tourOpenLineupSeq} />
+                    <TeamEditor key="home" teamKey="home" state={state} dispatch={dispatch} language={language as 'en' | 'zh' | 'ja'} tourOpenLineupSeq={tourOpenLineupSeq} />
                   </>
                 )}
               </div>
@@ -2749,7 +2806,7 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
             <InningsAndRHEEditor state={state} dispatch={dispatch} language={language} />
 
             {/* Game Info Section */}
-            <div className="bg-white rounded-lg border shadow-sm overflow-hidden mt-4">
+            <div data-tour="roster-game-info" className="bg-white rounded-lg border shadow-sm overflow-hidden mt-4">
               <button
                 type="button"
                 onClick={() => setIsGameInfoOpen(prev => !prev)}

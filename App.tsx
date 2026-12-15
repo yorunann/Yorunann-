@@ -8,7 +8,7 @@ import { ScoreboardControls } from './components/ScoreboardControls';
 import { MonitorPlay, Maximize, Minimize, Keyboard, Settings, ExternalLink, RotateCcw, BookOpen, Plus, Minus, Menu, X, Smartphone, Sliders, Tv, Link2 } from 'lucide-react';
 import { useShortcuts, DEFAULT_SHORTCUTS, ShortcutMap } from './hooks/useShortcuts';
 import { ShortcutSettingsModal } from './components/ShortcutSettingsModal';
-import { UserGuideModal } from './components/UserGuideModal';
+import { UserGuideModal, type TourStepPrepareKey } from './components/UserGuideModal';
 import { SettingsModal } from './components/SettingsModal';
 import { GameRecordModal } from './components/GameRecordModal';
 import { RemoteSyncModal } from './components/RemoteSyncModal';
@@ -113,6 +113,10 @@ export const App: React.FC = () => {
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const [isGameRecordModalOpen, setIsGameRecordModalOpen] = useState(false);
+  const [tourStepTrigger, setTourStepTrigger] = useState<{ key: TourStepPrepareKey | null; seq: number }>({ key: null, seq: 0 });
+  const [tourFocusRecordTab, setTourFocusRecordTab] = useState<'boxscore' | 'playbyplay' | 'edit' | 'archive' | 'export' | null>(null);
+  const tourOpenedSettingsRef = useRef(false);
+  const tourOpenedRecordRef = useRef(false);
   const [pendingRunnerAction, setPendingRunnerAction] = useState<ActionType | null>(null);
   const [shortcuts, setShortcuts] = useState<ShortcutMap>(DEFAULT_SHORTCUTS);
   const [consoleLanguage, setConsoleLanguage] = useState<'en' | 'zh' | 'ja'>(() => {
@@ -200,6 +204,49 @@ export const App: React.FC = () => {
       console.error("Failed to save original baseball mode setting", e);
     }
   };
+
+  const handlePrepareTourStep = React.useCallback((stepKey: TourStepPrepareKey | null) => {
+    setTourStepTrigger(prev => ({ key: stepKey, seq: prev.seq + 1 }));
+
+    if (!stepKey) {
+      if (tourOpenedSettingsRef.current) {
+        setIsSettingsModalOpen(false);
+        tourOpenedSettingsRef.current = false;
+      }
+      if (tourOpenedRecordRef.current) {
+        setIsGameRecordModalOpen(false);
+        tourOpenedRecordRef.current = false;
+      }
+      setTourFocusRecordTab(null);
+      return;
+    }
+
+    const isSettingsStep = stepKey === 'settings-language' || stepKey === 'settings-original-mode';
+    const isRecordStep = stepKey.startsWith('record-');
+
+    if (isSettingsStep) {
+      if (!isSettingsModalOpen) tourOpenedSettingsRef.current = true;
+      setIsSettingsModalOpen(true);
+    } else if (tourOpenedSettingsRef.current) {
+      setIsSettingsModalOpen(false);
+      tourOpenedSettingsRef.current = false;
+    }
+
+    if (isRecordStep) {
+      if (!isGameRecordModalOpen) tourOpenedRecordRef.current = true;
+      setIsGameRecordModalOpen(true);
+      if (stepKey === 'record-edit-pa') setTourFocusRecordTab('boxscore');
+      else if (stepKey === 'record-pbp') setTourFocusRecordTab('playbyplay');
+      else if (stepKey === 'record-save') setTourFocusRecordTab('archive');
+      else if (stepKey === 'record-excel' || stepKey === 'record-json') setTourFocusRecordTab('export');
+    } else {
+      setTourFocusRecordTab(null);
+      if (tourOpenedRecordRef.current) {
+        setIsGameRecordModalOpen(false);
+        tourOpenedRecordRef.current = false;
+      }
+    }
+  }, [isSettingsModalOpen, isGameRecordModalOpen]);
 
   const [isDisplayMode, setIsDisplayMode] = useState(() => {
     if (typeof window === 'undefined') return false;
@@ -1078,6 +1125,7 @@ export const App: React.FC = () => {
             </button>
             <div className="w-px h-6 bg-slate-700 mx-1"></div>
             <button
+              data-tour="header-project-btn"
               onClick={() => {
                 const win = window.open('/?mode=display', '_blank');
                 if (win) displayWindowOpenedRef.current = win;
@@ -1090,6 +1138,7 @@ export const App: React.FC = () => {
             </button>
             <div className="w-px h-6 bg-slate-700 mx-1"></div>
             <button
+              data-tour="header-obs-btn"
               onClick={() => setIsObsModalOpen(true)}
               className="p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-slate-700 transition-colors flex items-center space-x-1 cursor-pointer"
               title={consoleLanguage === 'zh' ? 'OBS 實況透明圖層' : consoleLanguage === 'ja' ? 'OBS 透過オーバーレイ' : 'OBS Overlay'}
@@ -1099,6 +1148,7 @@ export const App: React.FC = () => {
             </button>
             <div className="w-px h-6 bg-slate-700 mx-1"></div>
             <button
+              data-tour="header-remote-btn"
               onClick={() => setIsRemoteSyncModalOpen(true)}
               className={`p-1.5 rounded-md transition-all flex items-center space-x-1 ${
                 connectedClientsCount > 0
@@ -1119,6 +1169,7 @@ export const App: React.FC = () => {
             </button>
             <div className="w-px h-6 bg-slate-700 mx-1"></div>
             <button
+              data-tour="header-scoresheet-btn"
               onClick={() => setIsScoresheetModalOpen(true)}
               className={`p-1.5 rounded-md transition-all flex items-center space-x-1 ${
                 scoresheetSync.gameId
@@ -1146,6 +1197,7 @@ export const App: React.FC = () => {
               {isToolbarExpanded && <span className="text-xs font-medium ml-1">Guide</span>}
             </button>
             <button
+              data-tour="header-shortcuts-btn"
               onClick={() => setIsShortcutModalOpen(true)}
               className="p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-slate-700 transition-colors flex items-center space-x-1"
               title="Shortcut Settings"
@@ -1162,6 +1214,7 @@ export const App: React.FC = () => {
             </button>
             <div className="w-px h-6 bg-slate-700 mx-1"></div>
             <button 
+              data-tour="header-fullscreen-btn"
               onClick={toggleFullscreen}
               className={`p-1.5 rounded-md transition-colors ${
                 isFullscreen || isPseudoFullscreen 
@@ -1178,6 +1231,7 @@ export const App: React.FC = () => {
             </button>
             <div className="w-px h-6 bg-slate-700 mx-1"></div>
             <button
+              data-tour="header-settings-btn"
               onClick={() => setIsSettingsModalOpen(true)}
               className="p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-slate-700 transition-colors flex items-center space-x-1 cursor-pointer"
               title={consoleLanguage === 'zh' ? '設定' : consoleLanguage === 'en' ? 'Settings' : '設定'}
@@ -1284,6 +1338,7 @@ export const App: React.FC = () => {
           {/* Resize Handle */}
           {!isDisplayMode && (
             <div 
+              data-tour="resize-handle"
               className={`${(isPortrait && typeof window !== 'undefined' && window.innerWidth < 768) ? 'hidden' : 'flex'} w-1 bg-slate-700 hover:bg-blue-500 cursor-col-resize transition-colors z-50 items-center justify-center shrink-0`}
               onMouseDown={(e) => {
                 e.preventDefault();
@@ -1298,6 +1353,7 @@ export const App: React.FC = () => {
           {/* Right/Bottom: Controls */}
           {!isDisplayMode && (
             <div 
+              data-tour="controls-panel"
               className={`flex-1 overflow-y-auto overscroll-contain shadow-inner min-h-0 relative bg-gray-100 ${
                 (isPortrait && typeof window !== 'undefined' && window.innerWidth < 768) ? 'w-full' : ''
               }`}
@@ -1308,6 +1364,7 @@ export const App: React.FC = () => {
                   dispatch={handleInteractiveDispatch} 
                   language={consoleLanguage} 
                   onOpenRecordModal={() => setIsGameRecordModalOpen(true)}
+                  tourStepTrigger={tourStepTrigger}
                 />
             </div>
           )}
@@ -1315,7 +1372,7 @@ export const App: React.FC = () => {
       </main>
 
        {/* Footer */}
-       <footer className="bg-slate-900 text-slate-500 text-[10px] text-center p-1 border-t border-slate-800 flex flex-col sm:flex-row justify-center items-center gap-1 z-50 relative">
+       <footer data-tour="footer-credits" className="bg-slate-900 text-slate-500 text-[10px] text-center p-1 border-t border-slate-800 flex flex-col sm:flex-row justify-center items-center gap-1 z-50 relative">
           <span>Made by Yorunann</span>
           <span className="text-slate-600 ml-2">v3.6.5</span>
        </footer>
@@ -1332,6 +1389,7 @@ export const App: React.FC = () => {
           isOpen={isUserGuideModalOpen}
           onClose={() => setIsUserGuideModalOpen(false)}
           language={consoleLanguage}
+          onPrepareStep={handlePrepareTourStep}
         />
 
         <SettingsModal
@@ -1363,6 +1421,7 @@ export const App: React.FC = () => {
           state={state}
           dispatch={handleDispatch}
           language={consoleLanguage}
+          tourFocusTab={tourFocusRecordTab}
         />
 
         <ScoresheetSyncModal

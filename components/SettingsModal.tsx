@@ -73,7 +73,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-5">
 
             {/* Language Settings Section */}
-            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
+            <div data-tour="settings-language" className="bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
               <div className="flex items-center gap-2 pb-2 border-b border-slate-200">
                 <div className="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
                   <Languages className="w-4 h-4" />
@@ -191,7 +191,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
 
             {/* Original Baseball Mode Switch Section */}
-            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5 transition-all hover:border-amber-300">
+            <div data-tour="settings-original-mode" className="bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5 transition-all hover:border-amber-300">
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-start gap-3">
                   <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0 mt-0.5">

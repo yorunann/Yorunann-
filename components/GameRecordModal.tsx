@@ -17,6 +17,7 @@ interface GameRecordModalProps {
   state: GameState;
   dispatch: React.Dispatch<any>;
   language: 'en' | 'zh' | 'ja';
+  tourFocusTab?: 'boxscore' | 'playbyplay' | 'edit' | 'archive' | 'export' | null;
 }
 
 const STORAGE_KEY = 'baseball_game_records_archive';
@@ -144,7 +145,8 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
   onClose,
   state,
   dispatch,
-  language
+  language,
+  tourFocusTab
 }) => {
   const [activeTab, setActiveTab] = useState<'boxscore' | 'playbyplay' | 'edit' | 'archive' | 'export'>('boxscore');
   const [selectedInningFilter, setSelectedInningFilter] = useState<number | 'all'>('all');
@@ -187,6 +189,12 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
       loadSavedRecords();
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    if (isOpen && tourFocusTab) {
+      setActiveTab(tourFocusTab);
+    }
+  }, [isOpen, tourFocusTab]);
 
   const loadSavedRecords = () => {
     try {
@@ -1610,7 +1618,7 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
                   </div>
 
                   {/* Batting Records Table */}
-                  <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-3 sm:p-4 shadow-lg overflow-x-auto">
+                  <div data-tour="record-edit-pa" className="bg-slate-950/70 border border-slate-800 rounded-xl p-3 sm:p-4 shadow-lg overflow-x-auto">
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-xs font-black text-slate-300 flex items-center gap-1.5">
                         <span className="w-2 h-2 rounded-full" style={{ backgroundColor: currentDisplayTeam.color }} />
@@ -1922,7 +1930,7 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
 
           {/* TAB 1.5: PLAY-BY-PLAY (逐打席紀錄表) */}
           {activeTab === 'playbyplay' && (
-            <div className="space-y-4">
+            <div data-tour="record-pbp-panel" className="space-y-4">
               
               {/* Header & Controls Banner */}
               <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3 sm:p-4 shadow-lg space-y-3">
@@ -2940,7 +2948,7 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
             <div className="space-y-4">
               
               {/* Save Current Game Box */}
-              <div className="bg-slate-950/80 border border-slate-800 p-4 rounded-xl space-y-3 shadow-lg">
+              <div data-tour="record-archive-box" className="bg-slate-950/80 border border-slate-800 p-4 rounded-xl space-y-3 shadow-lg">
                 <div className="flex items-center justify-between border-b border-slate-800 pb-2">
                   <h3 className="text-sm font-bold text-white flex items-center gap-2">
                     <Save size={16} className="text-emerald-400" />
@@ -3097,7 +3105,7 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
                 </div>
 
                 {/* 2. Download Excel Workbook (.xlsx) */}
-                <div className="bg-slate-950/80 border border-emerald-500/30 p-4 rounded-xl flex flex-col justify-between space-y-3">
+                <div data-tour="record-export-excel" className="bg-slate-950/80 border border-emerald-500/30 p-4 rounded-xl flex flex-col justify-between space-y-3">
                   <div>
                     <div className="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center mb-2">
                       <FileSpreadsheet size={16} />
@@ -3120,7 +3128,7 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
                 </div>
 
                 {/* 3. Download JSON Backup */}
-                <div className="bg-slate-950/80 border border-slate-800 p-4 rounded-xl flex flex-col justify-between space-y-3">
+                <div data-tour="record-export-json" className="bg-slate-950/80 border border-slate-800 p-4 rounded-xl flex flex-col justify-between space-y-3">
                   <div>
                     <div className="w-8 h-8 rounded-lg bg-sky-500/20 text-sky-400 flex items-center justify-center mb-2">
                       <Download size={16} />
