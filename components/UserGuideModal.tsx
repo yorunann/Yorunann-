@@ -1404,6 +1404,48 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
                     <Github size={26} />
                   </a>
                 </div>
+
+                <div className="pt-3.5 border-t border-slate-100 flex flex-col items-center gap-2">
+                  <div className="flex items-center justify-center gap-2">
+                    <span className="text-sm font-semibold text-slate-500">
+                      {lang === 'en'
+                        ? 'Special Thanks: TCBA台灣瓶蓋棒球協會'
+                        : lang === 'ja'
+                        ? 'スペシャルサンクス：TCBA台灣瓶蓋棒球協會'
+                        : '特別感謝：TCBA台灣瓶蓋棒球協會'}
+                    </span>
+                    <a
+                      href="https://www.instagram.com/tcba_official2025?dmpr=ajd2NTJpZm9oZjBp"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="Instagram @tcba_official2025"
+                      aria-label="Instagram @tcba_official2025"
+                      className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors shrink-0"
+                    >
+                      <Instagram size={16} />
+                    </a>
+                  </div>
+
+                  <div className="flex items-center justify-center gap-2">
+                    <span className="text-sm font-semibold text-slate-500">
+                      {lang === 'en'
+                        ? 'Technical Support: Good9tTo9t'
+                        : lang === 'ja'
+                        ? '技術サポート：Good9tTo9t'
+                        : '技術支援：Good9tTo9t'}
+                    </span>
+                    <a
+                      href="https://github.com/Good9tTo9t"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="GitHub @Good9tTo9t"
+                      aria-label="GitHub @Good9tTo9t"
+                      className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors shrink-0"
+                    >
+                      <Github size={16} />
+                    </a>
+                  </div>
+                </div>
               </div>
             </div>
           ) : (
