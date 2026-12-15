@@ -412,11 +412,12 @@ const InningsAndRHEEditor: React.FC<{ state: GameState, dispatch: React.Dispatch
   );
 };
 
-const TeamEditor: React.FC<{ teamKey: 'home' | 'away', state: GameState, dispatch: React.Dispatch<ActionType>, language?: 'en' | 'zh' | 'ja', tourOpenLineupSeq?: number }> = ({ teamKey, state, dispatch, language = 'zh', tourOpenLineupSeq = 0 }) => {
+const TeamEditor: React.FC<{ teamKey: 'home' | 'away', state: GameState, dispatch: React.Dispatch<ActionType>, language?: 'en' | 'zh' | 'ja', tourOpenLineupSeq?: number, tourForceImportModal?: boolean }> = ({ teamKey, state, dispatch, language = 'zh', tourOpenLineupSeq = 0, tourForceImportModal = false }) => {
   const globalTeam = state[teamKey === 'home' ? 'homeTeam' : 'awayTeam'];
   const [draft, setDraft] = React.useState<Team>(() => deduplicateTeamPlayers(globalTeam));
   const [cropModalOpen, setCropModalOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
+  const tourOpenedImportRef = useRef(false);
   const [tempImageSrc, setTempImageSrc] = useState('');
   
   const [selectedPosId, setSelectedPosId] = useState<string | null>(null);
@@ -432,6 +433,21 @@ const TeamEditor: React.FC<{ teamKey: 'home' | 'away', state: GameState, dispatc
       setIsLineupOpen(true);
     }
   }, [tourOpenLineupSeq]);
+
+  const importModalOpenRef = useRef(importModalOpen);
+  useEffect(() => {
+    importModalOpenRef.current = importModalOpen;
+  }, [importModalOpen]);
+
+  useEffect(() => {
+    if (tourForceImportModal) {
+      if (!importModalOpenRef.current) tourOpenedImportRef.current = true;
+      setImportModalOpen(true);
+    } else if (tourOpenedImportRef.current) {
+      setImportModalOpen(false);
+      tourOpenedImportRef.current = false;
+    }
+  }, [tourForceImportModal]);
 
   // Click anywhere outside interactive player rows/banner or press Escape to cancel selection / editing
   useEffect(() => {
@@ -2791,11 +2807,11 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
                 {state.meta.swapSides ? (
                   <>
                     <TeamEditor key="home" teamKey="home" state={state} dispatch={dispatch} language={language as 'en' | 'zh' | 'ja'} tourOpenLineupSeq={tourOpenLineupSeq} />
-                    <TeamEditor key="away" teamKey="away" state={state} dispatch={dispatch} language={language as 'en' | 'zh' | 'ja'} tourOpenLineupSeq={tourOpenLineupSeq} />
+                    <TeamEditor key="away" teamKey="away" state={state} dispatch={dispatch} language={language as 'en' | 'zh' | 'ja'} tourOpenLineupSeq={tourOpenLineupSeq} tourForceImportModal={tourStepTrigger?.key === 'roster-paste-inside'} />
                   </>
                 ) : (
                   <>
-                    <TeamEditor key="away" teamKey="away" state={state} dispatch={dispatch} language={language as 'en' | 'zh' | 'ja'} tourOpenLineupSeq={tourOpenLineupSeq} />
+                    <TeamEditor key="away" teamKey="away" state={state} dispatch={dispatch} language={language as 'en' | 'zh' | 'ja'} tourOpenLineupSeq={tourOpenLineupSeq} tourForceImportModal={tourStepTrigger?.key === 'roster-paste-inside'} />
                     <TeamEditor key="home" teamKey="home" state={state} dispatch={dispatch} language={language as 'en' | 'zh' | 'ja'} tourOpenLineupSeq={tourOpenLineupSeq} />
                   </>
                 )}

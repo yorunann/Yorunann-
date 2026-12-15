@@ -29,6 +29,7 @@ export type TourStepPrepareKey =
   | 'settings-original-mode'
   | 'roster-count'
   | 'roster-paste'
+  | 'roster-paste-inside'
   | 'roster-name'
   | 'roster-logo'
   | 'roster-colors'
@@ -62,9 +63,7 @@ export type TourStepPrepareKey =
   | 'record-json'
   | 'other-obs'
   | 'other-remote'
-  | 'other-scoresheet'
-  | 'info-ig'
-  | 'info-github';
+  | 'other-scoresheet';
 
 interface TourLink {
   label: string;
@@ -175,17 +174,28 @@ const GUIDE_CATEGORIES: GuideCategory[] = [
       {
         prepareKey: 'roster-paste',
         targets: ['roster-paste-import'],
-        title: { zh: '(2) 貼上匯入', en: '(2) Paste Import', ja: '(2) 貼付インポート' },
+        title: { zh: '(2) 貼上匯入', en: '(2) Paste Import Button', ja: '(2) 貼付インポート' },
         description: {
-          zh: '點擊「貼上匯入」即可從 LINE、記事本或 Excel 直接複製整份打線與板凳名單，一鍵批次解析匯入！',
-          en: 'Click Paste Import to copy & paste an entire lineup list from notes, chat, or Excel in one click.',
-          ja: '「貼付インポート」からメモやExcelの名簿を一括で貼り付けて取り込めます。',
+          zh: '點擊「貼上匯入」按鈕即可開啟批次名單解析視窗，從 LINE、記事本或 Excel 直接複製整份打線與板凳名單！',
+          en: 'Click Paste Import to open the batch roster parser window and import lineups from notes, chat, or Excel.',
+          ja: '「貼付インポート」ボタンを押すと、メモやExcelの名簿を一括貼り付けできる専用ウィンドウが開きます。',
         },
+      },
+      {
+        prepareKey: 'roster-paste-inside',
+        targets: ['roster-paste-modal'],
+        title: { zh: '(3) 貼上匯入使用方法', en: '(3) How to Use Paste Import', ja: '(3) 貼付インポートの使い方' },
+        description: {
+          zh: '① 在上方輸入框貼上文字（或點「讀取剪貼簿」），支援自動識別守備位置、背號、姓名與打擊率（寫「板凳 / BN」會自動放入板凳區）。② 在下方「匯入預覽」即時微調欄位，或切到「現有名單」批次刪除。③ 點「清空名單後匯入」覆蓋整隊，或「直接接續現有名單」加在後方。',
+          en: '1. Paste text (or click Paste Clipboard) above — positions, numbers, names & AVG are auto-detected. 2. Review/edit rows in Preview Import or manage Current Players. 3. Click Clear & Import to replace, or Append to add.',
+          ja: '①上の欄にテキストを貼付（守備・背番号・名前・打率を自動認識）。②下の「プレビュー」で微調整し、「現在の選手」タブで一括削除も可能。③「クリアしてインポート」または「追加」で確定します。',
+        },
+        badge: { zh: '支援換行・逗號・頓號分隔', en: 'Auto-Parse', ja: '自動解析' },
       },
       {
         prepareKey: 'roster-name',
         targets: ['roster-team-name'],
-        title: { zh: '(3) 隊伍名稱', en: '(3) Team Name', ja: '(3) チーム名' },
+        title: { zh: '(4) 隊伍名稱', en: '(4) Team Name', ja: '(4) チーム名' },
         description: {
           zh: '在此輸入主／客隊顯示名稱或簡稱，改完後按「更新資訊」即會同步套用到所有計分板畫面。',
           en: 'Enter the team abbreviation or display name here and click Update Info to apply.',
@@ -195,7 +205,7 @@ const GUIDE_CATEGORIES: GuideCategory[] = [
       {
         prepareKey: 'roster-logo',
         targets: ['roster-team-logo'],
-        title: { zh: '(4) 隊徽', en: '(4) Team Logo', ja: '(4) チームロゴ' },
+        title: { zh: '(5) 隊徽', en: '(5) Team Logo', ja: '(5) チームロゴ' },
         description: {
           zh: '點擊上傳圖片圖示可匯入隊徽並進行裁切，若為去背 PNG 也可勾選「無邊框與底色模式」。',
           en: 'Upload and crop a team logo image. Transparent PNGs also support a clean no-border mode.',
@@ -205,7 +215,7 @@ const GUIDE_CATEGORIES: GuideCategory[] = [
       {
         prepareKey: 'roster-colors',
         targets: ['roster-team-colors'],
-        title: { zh: '(5) 顏色', en: '(5) Team & Base Colors', ja: '(5) チーム・ベース色' },
+        title: { zh: '(6) 顏色', en: '(6) Team & Base Colors', ja: '(6) チーム・ベース色' },
         description: {
           zh: '可分別設定「隊伍代表色」（影響背景、特效與全壘打動畫）以及「壘包亮燈顏色」。',
           en: 'Customize both Team Color (backgrounds & HR animations) and Base Color (occupied base highlights).',
@@ -215,7 +225,7 @@ const GUIDE_CATEGORIES: GuideCategory[] = [
       {
         prepareKey: 'roster-swap',
         targets: ['roster-swap-teams'],
-        title: { zh: '(6) 主客交換', en: '(6) Swap Home / Away', ja: '(6) 先攻・後攻入替' },
+        title: { zh: '(7) 主客交換', en: '(7) Swap Home / Away', ja: '(7) 先攻・後攻入替' },
         description: {
           zh: '點擊「主客隊交換」即可一鍵對調主客隊位置與編輯面板順序。',
           en: 'Click Swap Teams to swap Away and Home teams across the scoreboard and editor.',
@@ -225,7 +235,7 @@ const GUIDE_CATEGORIES: GuideCategory[] = [
       {
         prepareKey: 'roster-game-info',
         targets: ['roster-game-info'],
-        title: { zh: '(7) 比賽資訊', en: '(7) Game Info', ja: '(7) 試合情報' },
+        title: { zh: '(8) 比賽資訊', en: '(8) Game Info', ja: '(8) 試合情報' },
         description: {
           zh: '展開「Game Info 比賽資訊」可新增、編輯或刪除賽事名稱、場次、日期等顯示文字。',
           en: 'Expand Game Info to add or edit league name, game ID, date, or custom broadcast tags.',
@@ -601,48 +611,191 @@ const GUIDE_CATEGORIES: GuideCategory[] = [
   {
     id: 'info',
     number: '10',
-    title: { zh: '資訊', en: 'Creator Info', ja: '作者・情報' },
-    subtitle: { zh: 'Instagram・GitHub', en: 'Instagram & GitHub links', ja: 'Instagram・GitHub' },
+    title: { zh: '資訊', en: 'Creator Info', ja: '制作・情報' },
+    subtitle: { zh: '製作、設計與發想：Yorunann', en: 'Made & Designed by Yorunann', ja: '制作・デザイン：Yorunann' },
     icon: Info,
     accent: 'from-slate-500/20 to-zinc-500/20 text-slate-700 border-slate-300 hover:border-slate-500',
-    steps: [
-      {
-        prepareKey: 'info-ig',
-        targets: ['footer-credits'],
-        title: { zh: '(1) 我的 IG', en: '(1) My Instagram', ja: '(1) Instagram' },
-        description: {
-          zh: '製作、設計與功能發想皆由 Yorunann 維護開發，歡迎追蹤 Instagram 交流比賽實況應用或回饋建議！',
-          en: 'Created and designed by Yorunann. Follow on Instagram for updates, ideas, and feedback!',
-          ja: '制作・デザイン：Yorunann。アップデート情報やご要望はInstagramからお気軽にどうぞ！',
-        },
-        links: [
-          {
-            label: 'Instagram @yorunann',
-            url: 'https://www.instagram.com/yorunann/',
-            icon: 'ig',
-          },
-        ],
-      },
-      {
-        prepareKey: 'info-github',
-        targets: ['footer-credits'],
-        title: { zh: '(2) 我的 GitHub', en: '(2) My GitHub', ja: '(2) GitHub' },
-        description: {
-          zh: '歡迎造訪我的 GitHub 主頁查看專案更新與更多相關作品！',
-          en: 'Visit my GitHub profile to follow updates and explore other projects.',
-          ja: 'GitHubプロフィールでプロジェクトの更新情報などをご覧いただけます。',
-        },
-        links: [
-          {
-            label: 'github.com/yorunann',
-            url: 'https://github.com/yorunann',
-            icon: 'github',
-          },
-        ],
-      },
-    ],
+    steps: [],
   },
 ];
+
+const AutoKBBWalkthroughDemo: React.FC<{ lang: 'zh' | 'en' | 'ja' }> = ({ lang }) => {
+  // 0: 1S, 1: 2S, 2: K!, 3: K! hold, 4: 1B, 5: 2B, 6: 3B, 7: BB!, 8: BB! hold
+  const [frame, setFrame] = useState(0);
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setFrame(f => (f + 1) % 9);
+    }, 900);
+    return () => clearInterval(id);
+  }, []);
+
+  const isStrikePhase = frame <= 3;
+  const strikes = frame === 0 ? 1 : frame === 1 ? 2 : isStrikePhase ? 3 : 0;
+  const balls = !isStrikePhase ? Math.min(4, frame - 3) : 0;
+  const isK = frame === 2 || frame === 3;
+  const isBB = frame === 7 || frame === 8;
+
+  const statusText = (() => {
+    if (frame === 0) return lang === 'zh' ? '一好球 (1S)' : lang === 'ja' ? '1ストライク' : 'Strike 1';
+    if (frame === 1) return lang === 'zh' ? '兩好球 (2S)' : lang === 'ja' ? '2ストライク' : 'Strike 2';
+    if (isK) return lang === 'zh' ? '三振！播放 K 動畫・出局 +1・自動換人' : lang === 'ja' ? '三振！K演出・アウト+1・次打者' : 'Strikeout (K)! Out +1 & Next Batter';
+    if (frame === 4) return lang === 'zh' ? '一壞球 (1B)' : lang === 'ja' ? '1ボール' : 'Ball 1';
+    if (frame === 5) return lang === 'zh' ? '兩壞球 (2B)' : lang === 'ja' ? '2ボール' : 'Ball 2';
+    if (frame === 6) return lang === 'zh' ? '三壞球 (3B)' : lang === 'ja' ? '3ボール' : 'Ball 3';
+    return lang === 'zh' ? '四壞！打者上一壘・強迫進壘・自動換人' : lang === 'ja' ? '四球！一塁へ出塁・次打者へ' : 'Walk (BB)! Runner to 1B & Next Batter';
+  })();
+
+  return (
+    <div className="rounded-xl bg-slate-950/90 border border-slate-700/80 p-3 space-y-2.5 select-none">
+      {/* Phase Toggle Pills */}
+      <div className="flex items-center justify-between gap-2 text-[10px]">
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setFrame(0)}
+            className={`px-2 py-0.5 rounded-md font-bold transition-colors cursor-pointer ${
+              isStrikePhase
+                ? 'bg-amber-500/25 text-amber-300 border border-amber-400/50'
+                : 'bg-slate-800 text-slate-400 hover:text-slate-200 border border-slate-700'
+            }`}
+          >
+            {lang === 'zh' ? '演示：自動三振' : lang === 'ja' ? '実演：自動三振' : 'Demo: Auto K'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setFrame(4)}
+            className={`px-2 py-0.5 rounded-md font-bold transition-colors cursor-pointer ${
+              !isStrikePhase
+                ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-400/50'
+                : 'bg-slate-800 text-slate-400 hover:text-slate-200 border border-slate-700'
+            }`}
+          >
+            {lang === 'zh' ? '演示：自動四壞' : lang === 'ja' ? '実演：自動四球' : 'Demo: Auto BB'}
+          </button>
+        </div>
+        <span className="text-slate-500 font-mono">{isStrikePhase ? 'STRIKE' : 'BALL'}</span>
+      </div>
+
+      {/* Live B/S/O + Mini Diamond Visual */}
+      <div className="flex items-center justify-between gap-3 bg-slate-900/90 border border-slate-800 rounded-lg px-3 py-2">
+        <div className="space-y-1.5">
+          {/* B row */}
+          <div className="flex items-center gap-1.5">
+            <span className="w-3 text-[11px] font-black font-mono text-emerald-400">B</span>
+            <div className="flex items-center gap-1">
+              {[0, 1, 2, 3].map(i => (
+                <span
+                  key={i}
+                  className={`w-2.5 h-2.5 rounded-full transition-all duration-200 ${
+                    i < balls
+                      ? 'bg-emerald-400 shadow-[0_0_8px_#34d399] scale-110'
+                      : 'bg-slate-700/80 border border-slate-600/60'
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
+          {/* S row */}
+          <div className="flex items-center gap-1.5">
+            <span className="w-3 text-[11px] font-black font-mono text-amber-400">S</span>
+            <div className="flex items-center gap-1">
+              {[0, 1, 2].map(i => (
+                <span
+                  key={i}
+                  className={`w-2.5 h-2.5 rounded-full transition-all duration-200 ${
+                    i < strikes
+                      ? 'bg-amber-400 shadow-[0_0_8px_#fbbf24] scale-110'
+                      : 'bg-slate-700/80 border border-slate-600/60'
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
+          {/* O row */}
+          <div className="flex items-center gap-1.5">
+            <span className="w-3 text-[11px] font-black font-mono text-rose-400">O</span>
+            <div className="flex items-center gap-1">
+              {[0, 1].map(i => (
+                <span
+                  key={i}
+                  className={`w-2.5 h-2.5 rounded-full transition-all duration-200 ${
+                    isK && i === 0
+                      ? 'bg-rose-500 shadow-[0_0_8px_#f43f5e] scale-110'
+                      : 'bg-slate-700/80 border border-slate-600/60'
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Center Result Callout + Mini Base Diamond */}
+        <div className="flex items-center gap-2.5">
+          {isK ? (
+            <span className="px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-400/60 text-rose-300 font-black text-xs tracking-wider animate-pulse">
+              K {lang === 'zh' ? '三振' : lang === 'ja' ? '三振' : 'OUT'}
+            </span>
+          ) : isBB ? (
+            <span className="px-2.5 py-1 rounded-lg bg-sky-500/20 border border-sky-400/60 text-sky-300 font-black text-xs tracking-wider animate-pulse">
+              BB {lang === 'zh' ? '保送' : lang === 'ja' ? '四球' : 'WALK'}
+            </span>
+          ) : (
+            <span className="px-2 py-1 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 font-mono font-bold text-xs">
+              {balls}-{strikes}
+            </span>
+          )}
+
+          {/* Mini 1B/2B/3B diamond */}
+          <svg viewBox="0 0 36 32" className="w-8 h-7 shrink-0" aria-hidden="true">
+            <rect
+              x="14"
+              y="3"
+              width="8"
+              height="8"
+              transform="rotate(45 18 7)"
+              className="fill-slate-800 stroke-slate-600"
+              strokeWidth="1.5"
+            />
+            <rect
+              x="4"
+              y="13"
+              width="8"
+              height="8"
+              transform="rotate(45 8 17)"
+              className="fill-slate-800 stroke-slate-600"
+              strokeWidth="1.5"
+            />
+            <rect
+              x="24"
+              y="13"
+              width="8"
+              height="8"
+              transform="rotate(45 28 17)"
+              className={isBB ? 'fill-amber-400 stroke-amber-200' : 'fill-slate-800 stroke-slate-600'}
+              strokeWidth="1.5"
+            />
+          </svg>
+        </div>
+      </div>
+
+      {/* Step Status Caption */}
+      <div
+        className={`text-[11px] font-bold px-2.5 py-1.5 rounded-lg border text-center transition-colors ${
+          isK
+            ? 'bg-rose-500/15 border-rose-500/40 text-rose-200'
+            : isBB
+            ? 'bg-sky-500/15 border-sky-500/40 text-sky-200'
+            : isStrikePhase
+            ? 'bg-amber-500/10 border-amber-500/30 text-amber-200'
+            : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
+        }`}
+      >
+        {statusText}
+      </div>
+    </div>
+  );
+};
 
 interface UserGuideModalProps {
   isOpen: boolean;
@@ -859,8 +1012,8 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
 
   // Compute smart position for the floating spotlight tooltip card so it sits on the dimmed region
   const getTooltipPosition = (): React.CSSProperties => {
-    const cardW = Math.min(380, viewport.w - 24);
-    const estH = 240;
+    const cardW = Math.min(390, viewport.w - 24);
+    const estH = activeStep?.prepareKey === 'game-auto-k-bb' ? 400 : 250;
     const margin = 16;
 
     if (!spotlightRect) {
@@ -959,7 +1112,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
     const isLastStep = stepIndex === totalSteps - 1;
 
     return (
-      <div className="fixed inset-0 z-[120] pointer-events-none select-none">
+      <div className="fixed inset-0 z-[500] pointer-events-none select-none">
         {/* Fullscreen SVG Dimmed Backdrop with Cutout Mask */}
         <svg className="fixed inset-0 w-full h-full pointer-events-auto">
           <defs>
@@ -991,7 +1144,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
         {/* Glowing Ring around Highlighted UI Element */}
         {spotlightRect && (
           <div
-            className="fixed z-[121] rounded-xl ring-2 ring-amber-400 shadow-[0_0_28px_rgba(251,191,36,0.45)] pointer-events-none transition-all duration-200"
+            className="fixed z-[501] rounded-xl ring-2 ring-amber-400 shadow-[0_0_28px_rgba(251,191,36,0.45)] pointer-events-none transition-all duration-200"
             style={{
               left: `${spotlightRect.left}px`,
               top: `${spotlightRect.top}px`,
@@ -1007,8 +1160,8 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
           initial={{ opacity: 0, scale: 0.96, y: 6 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           transition={{ duration: 0.18 }}
-          style={getTooltipPosition()}
-          className="fixed z-[125] pointer-events-auto bg-slate-900/98 text-white border border-slate-700/90 rounded-2xl shadow-[0_24px_60px_rgba(0,0,0,0.85)] backdrop-blur-md overflow-hidden"
+          style={{ ...getTooltipPosition(), maxHeight: 'calc(100vh - 24px)' }}
+          className="fixed z-[505] pointer-events-auto bg-slate-900/98 text-white border border-slate-700/90 rounded-2xl shadow-[0_24px_60px_rgba(0,0,0,0.85)] backdrop-blur-md overflow-y-auto"
         >
           {/* Card Top Bar */}
           <div className="px-4 py-2.5 bg-slate-950/90 border-b border-slate-800 flex items-center justify-between gap-2">
@@ -1061,6 +1214,11 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
               {activeStep.description[lang]}
             </p>
+
+            {/* Animated Auto Strikeout & Auto Walk Demo */}
+            {activeStep.prepareKey === 'game-auto-k-bb' && (
+              <AutoKBBWalkthroughDemo lang={lang} />
+            )}
 
             {/* Optional Creator Social Links */}
             {activeStep.links && activeStep.links.length > 0 && (
@@ -1128,22 +1286,13 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
                   <ChevronRight size={14} />
                 </button>
               ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={handleBackToMenu}
-                    className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition-colors cursor-pointer"
-                  >
-                    {lang === 'zh' ? '返回目錄' : lang === 'ja' ? '一覧へ' : 'Menu'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleCloseAll}
-                    className="px-4 py-1.5 rounded-xl text-xs font-black bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-md transition-colors cursor-pointer"
-                  >
-                    {lang === 'zh' ? '完成' : lang === 'ja' ? '完了' : 'Done'}
-                  </button>
-                </>
+                <button
+                  type="button"
+                  onClick={handleBackToMenu}
+                  className="px-4 py-1.5 rounded-xl text-xs font-black bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-md transition-colors cursor-pointer flex items-center gap-1"
+                >
+                  <span>{lang === 'zh' ? '完成' : lang === 'ja' ? '完了' : 'Done'}</span>
+                </button>
               )}
             </div>
           </div>
@@ -1156,7 +1305,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
   return (
     <AnimatePresence>
       <div
-        className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 bg-slate-950/70 backdrop-blur-sm"
+        className="fixed inset-0 z-[490] flex items-center justify-center p-3 sm:p-5 bg-slate-950/70 backdrop-blur-sm"
         onClick={handleCloseAll}
       >
         <motion.div
@@ -1201,6 +1350,56 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 sm:gap-3.5">
               {GUIDE_CATEGORIES.map((cat) => {
                 const Icon = cat.icon;
+                if (cat.id === 'info') {
+                  return (
+                    <div
+                      key={cat.id}
+                      className="flex flex-col justify-between text-left p-3.5 sm:p-4 rounded-2xl bg-white border-2 border-slate-300 shadow-sm min-h-[132px] sm:min-h-[146px]"
+                    >
+                      <div className="flex items-start justify-between w-full gap-2">
+                        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-slate-500/20 to-zinc-500/20 text-slate-700 flex items-center justify-center shrink-0">
+                          <Icon size={20} />
+                        </div>
+                        <span className="text-[10px] font-mono font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded-md">
+                          {cat.number}
+                        </span>
+                      </div>
+
+                      <div className="mt-2.5 space-y-1">
+                        <div className="font-black text-sm sm:text-[15px] text-slate-900 leading-snug">
+                          {cat.title[lang]}
+                        </div>
+                        <p className="text-[11px] font-semibold text-slate-600 leading-snug">
+                          {cat.subtitle[lang]}
+                        </p>
+                      </div>
+
+                      <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center gap-2">
+                        <a
+                          href="https://www.instagram.com/yorunann/"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title="Instagram @yorunann"
+                          aria-label="Instagram @yorunann"
+                          className="flex-1 h-8 rounded-xl bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-400 hover:to-purple-500 text-white flex items-center justify-center shadow-sm transition-transform hover:scale-[1.03] active:scale-95"
+                        >
+                          <Instagram size={16} />
+                        </a>
+                        <a
+                          href="https://github.com/yorunann"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title="GitHub @yorunann"
+                          aria-label="GitHub @yorunann"
+                          className="flex-1 h-8 rounded-xl bg-slate-800 hover:bg-slate-900 text-white flex items-center justify-center shadow-sm transition-transform hover:scale-[1.03] active:scale-95"
+                        >
+                          <Github size={16} />
+                        </a>
+                      </div>
+                    </div>
+                  );
+                }
+
                 return (
                   <button
                     key={cat.id}

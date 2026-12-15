@@ -176,7 +176,7 @@ export const LineupImportModal: React.FC<Props> = ({ isOpen, onClose, onImport, 
 
   return (
     <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-[200] p-3 sm:p-4 backdrop-blur-sm animate-fadeIn">
-      <div className="bg-slate-800 border border-slate-700 rounded-xl shadow-2xl w-full max-w-4xl max-h-[92vh] h-[85vh] flex flex-col">
+      <div data-tour="roster-paste-modal" className="bg-slate-800 border border-slate-700 rounded-xl shadow-2xl w-full max-w-4xl max-h-[92vh] h-[85vh] flex flex-col">
         {/* Header */}
         <div className="flex justify-between items-center px-5 py-3.5 border-b border-slate-700 shrink-0">
           <div className="flex items-center gap-2">
