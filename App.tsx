@@ -977,7 +977,7 @@ export const App: React.FC = () => {
                           : 'text-slate-400 hover:text-white hover:bg-slate-800'
                       }`}
                     >
-                      {mode}
+                      {mode === 'default' ? 'simple' : mode}
                     </button>
                   );
                 })}
@@ -1276,7 +1276,7 @@ export const App: React.FC = () => {
                               : 'text-slate-400 hover:text-white hover:bg-slate-700'
                           }`}
                         >
-                          {mode}
+                          {mode === 'default' ? 'simple' : mode}
                         </button>
                       );
                     })}
@@ -1376,7 +1376,7 @@ export const App: React.FC = () => {
        {/* Footer */}
        <footer data-tour="footer-credits" className="bg-slate-900 text-slate-500 text-[10px] text-center p-1 border-t border-slate-800 flex flex-col sm:flex-row justify-center items-center gap-1 z-50 relative">
           <span>Made by Yorunann</span>
-          <span className="text-slate-600 ml-2">v3.6.5</span>
+          <span className="text-slate-600 ml-2">v3.7</span>
        </footer>
 
         <ShortcutSettingsModal
@@ -1498,7 +1498,7 @@ export const App: React.FC = () => {
                             : 'text-slate-400 hover:text-white hover:bg-slate-700/60'
                         }`}
                       >
-                        {mode}
+                        {mode === 'default' ? 'simple' : mode}
                       </button>
                     );
                   })}

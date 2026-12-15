@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   X,
@@ -20,10 +20,14 @@ import {
   Github,
   ExternalLink,
 } from 'lucide-react';
+import { ScoreboardDisplay } from './ScoreboardDisplay';
+import { INITIAL_STATE } from '../constants';
+import type { GameState, ActionType } from '../types';
 
 export type TourStepPrepareKey =
   | 'resize-handle'
   | 'font-zoom'
+  | 'lineup-font-size'
   | 'header-settings'
   | 'settings-language'
   | 'settings-original-mode'
@@ -54,6 +58,7 @@ export type TourStepPrepareKey =
   | 'sub-position'
   | 'tool-shortcuts'
   | 'tool-timer'
+  | 'mode-simple'
   | 'mode-lineup'
   | 'mode-rhe'
   | 'record-edit-pa'
@@ -95,7 +100,7 @@ const GUIDE_CATEGORIES: GuideCategory[] = [
     id: 'settings',
     number: '01',
     title: { zh: '設定', en: 'Settings', ja: '設定' },
-    subtitle: { zh: '畫面比例・字體・語言・模式', en: 'Layout, zoom, language & mode', ja: '画面比率・文字・言語・モード' },
+    subtitle: { zh: '畫面比例・字體・打線大小・語言・模式', en: 'Layout, zoom, lineup size, language & mode', ja: '画面比率・文字・打順サイズ・言語・モード' },
     icon: Settings,
     accent: 'from-blue-500/20 to-indigo-500/20 text-blue-600 border-blue-200 hover:border-blue-400',
     steps: [
@@ -122,9 +127,20 @@ const GUIDE_CATEGORIES: GuideCategory[] = [
         badge: { zh: 'Ctrl + 滾輪', en: 'Ctrl + Scroll', ja: 'Ctrl + ホイール' },
       },
       {
+        prepareKey: 'lineup-font-size',
+        targets: ['settings-lineup-sizes'],
+        title: { zh: '(3) 打線模式字體大小', en: '(3) Lineup Mode Font Sizes', ja: '(3) 打順モード文字サイズ' },
+        description: {
+          zh: '在控制台下方「Settings & Timer ➔ 打線模式設定」中，可獨立調整打線模式的隊徽、隊名與球員名稱字體大小，無須切換至轉播調整模式即可即時微調。',
+          en: 'Under Settings & Timer → Lineup Mode Settings, independently adjust logo, team name, and player name sizes for Lineup Mode without entering Broadcast Adjustment Mode.',
+          ja: '操作盤下部の「設定とタイマー → 打順モード設定」から、配信調整モードとは独立して打順モードのロゴ・チーム名・選手名サイズを直接調整できます。',
+        },
+        badge: { zh: '獨立調整打線字體', en: 'Lineup Sizes', ja: '打順サイズ調整' },
+      },
+      {
         prepareKey: 'header-settings',
         targets: ['header-settings-btn'],
-        title: { zh: '(3) 右上角設定鍵', en: '(3) Top-Right Settings', ja: '(3) 右上の設定ボタン' },
+        title: { zh: '(4) 右上角設定鍵', en: '(4) Top-Right Settings', ja: '(4) 右上の設定ボタン' },
         description: {
           zh: '點擊右上角齒輪圖示即可開啟系統設定，調整控制台與計分板語言及棒球規則模式。',
           en: 'Click the gear icon in the top-right corner to open System Settings.',
@@ -134,7 +150,7 @@ const GUIDE_CATEGORIES: GuideCategory[] = [
       {
         prepareKey: 'settings-language',
         targets: ['settings-language'],
-        title: { zh: '(4) 語言', en: '(4) Language', ja: '(4) 言語' },
+        title: { zh: '(5) 語言', en: '(5) Language', ja: '(5) 言語' },
         description: {
           zh: '支援繁體中文、English、日本語三語系，且「控制台」與「計分板顯示畫面」可分開獨立設定語言。',
           en: 'Set Console Operator Language and Scoreboard Display Language independently (ZH / EN / JA).',
@@ -144,7 +160,7 @@ const GUIDE_CATEGORIES: GuideCategory[] = [
       {
         prepareKey: 'settings-original-mode',
         targets: ['settings-original-mode'],
-        title: { zh: '(5) 原始棒球模式', en: '(5) Original Baseball Mode', ja: '(5) リアル野球モード' },
+        title: { zh: '(6) 原始棒球模式', en: '(6) Original Baseball Mode', ja: '(6) リアル野球モード' },
         description: {
           zh: '關閉時依預設自動推進壘包；開啟後每次安打或出局（壘上有人時）會跳出視窗讓您精準指定每位跑者的去向（進壘／得分／出局）。',
           en: 'When enabled, each play with runners on base prompts you to resolve where each runner advanced, scored, or was put out.',
@@ -480,15 +496,25 @@ const GUIDE_CATEGORIES: GuideCategory[] = [
   {
     id: 'display-modes',
     number: '07',
-    title: { zh: '多種顯示模式(補充)', en: 'Display Modes', ja: '表示モード(補足)' },
-    subtitle: { zh: '打線模式・局間模式', en: 'Lineup view & RHE summary', ja: '打順モード・RHEモード' },
+    title: { zh: '多種顯示模式', en: 'Display Modes', ja: '表示モード' },
+    subtitle: { zh: '簡單模式・打線模式・局間模式', en: 'Simple, Lineup & RHE views', ja: 'シンプル・打順・RHEモード' },
     icon: LayoutTemplate,
     accent: 'from-purple-500/20 to-fuchsia-500/20 text-purple-600 border-purple-200 hover:border-purple-400',
     steps: [
       {
+        prepareKey: 'mode-simple',
+        targets: ['mode-simple'],
+        title: { zh: '(1) 簡單模式', en: '(1) Simple Mode', ja: '(1) シンプルモード' },
+        description: {
+          zh: '最純粹直覺的經典大螢幕記分板！放大呈現主客隊分數、隊徽、局數、投球計時器與好壞球／壘包狀態，適合一般比賽快速記分與遠距離觀看。',
+          en: 'A clean, high-contrast full scoreboard displaying team scores, logos, inning, pitch timer, count lights, and bases at a glance.',
+          ja: 'チーム得点・ロゴ・イニング・タイマー・カウント・塁状況だけを大きく見やすく表示する定番のシンプル画面です。',
+        },
+      },
+      {
         prepareKey: 'mode-lineup',
         targets: ['mode-lineup'],
-        title: { zh: '(1) 打線模式（平常比賽進行的畫面）', en: '(1) Lineup Mode', ja: '(1) 打順モード（通常試合進行）' },
+        title: { zh: '(2) 打線模式（平常比賽進行的畫面）', en: '(2) Lineup Mode', ja: '(2) 打順モード（通常試合進行）' },
         description: {
           zh: '適合賽前公布先發陣容或平常比賽進行時使用！畫面兩側會完整顯示主客隊打線與守位，中央同步呈現即時比分、打者近況、投手數據與好壞球燈號。',
           en: 'Ideal for live game progress and pre-game intros: displays both full lineups alongside live count, diamond, and batter/pitcher status.',
@@ -498,7 +524,7 @@ const GUIDE_CATEGORIES: GuideCategory[] = [
       {
         prepareKey: 'mode-rhe',
         targets: ['mode-rhe'],
-        title: { zh: '(2) 局間模式（賽中可以切換的畫面）', en: '(2) RHE / Inning Mode', ja: '(2) RHEモード（イニング間）' },
+        title: { zh: '(3) 局間模式（賽中可以切換的畫面）', en: '(3) RHE / Inning Mode', ja: '(3) RHEモード（イニング間）' },
         description: {
           zh: '半局結束或比賽中換局空檔時，可切換為局間模式展示完整九局比分表與 R（得分）、H（安打）、E（失誤）統計。',
           en: 'Switch to RHE mode between half-innings to display the full inning-by-inning linescore and R/H/E totals.',
@@ -619,38 +645,98 @@ const GUIDE_CATEGORIES: GuideCategory[] = [
   },
 ];
 
+const noopDispatch: React.Dispatch<ActionType> = () => {};
+
 const AutoKBBWalkthroughDemo: React.FC<{ lang: 'zh' | 'en' | 'ja' }> = ({ lang }) => {
   // 0: 1S, 1: 2S, 2: K!, 3: K! hold, 4: 1B, 5: 2B, 6: 3B, 7: BB!, 8: BB! hold
   const [frame, setFrame] = useState(0);
+  const [kTrigger, setKTrigger] = useState(0);
+  const previewBoxRef = useRef<HTMLDivElement>(null);
+  const [previewScale, setPreviewScale] = useState(0.8);
+
+  useEffect(() => {
+    const el = previewBoxRef.current;
+    if (!el) return;
+    const update = () => {
+      const w = el.clientWidth;
+      if (w > 0) setPreviewScale(w / 500);
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   useEffect(() => {
     const id = setInterval(() => {
-      setFrame(f => (f + 1) % 9);
-    }, 900);
+      setFrame(f => {
+        const next = (f + 1) % 9;
+        if (next === 2) {
+          setKTrigger(c => c + 1);
+        }
+        return next;
+      });
+    }, 1050);
     return () => clearInterval(id);
   }, []);
 
   const isStrikePhase = frame <= 3;
-  const strikes = frame === 0 ? 1 : frame === 1 ? 2 : isStrikePhase ? 3 : 0;
-  const balls = !isStrikePhase ? Math.min(4, frame - 3) : 0;
+  const strikes = frame === 0 ? 1 : frame === 1 ? 2 : 0;
+  const balls = !isStrikePhase && frame <= 6 ? frame - 3 : 0;
   const isK = frame === 2 || frame === 3;
   const isBB = frame === 7 || frame === 8;
 
   const statusText = (() => {
     if (frame === 0) return lang === 'zh' ? '一好球 (1S)' : lang === 'ja' ? '1ストライク' : 'Strike 1';
     if (frame === 1) return lang === 'zh' ? '兩好球 (2S)' : lang === 'ja' ? '2ストライク' : 'Strike 2';
-    if (isK) return lang === 'zh' ? '三振！播放 K 動畫・出局 +1・自動換人' : lang === 'ja' ? '三振！K演出・アウト+1・次打者' : 'Strikeout (K)! Out +1 & Next Batter';
+    if (isK) return lang === 'zh' ? '三振！播放 K 動畫・出局 +1・自動換下一棒' : lang === 'ja' ? '三振！K演出・アウト+1・次打者' : 'Strikeout (K)! Out +1 & Next Batter';
     if (frame === 4) return lang === 'zh' ? '一壞球 (1B)' : lang === 'ja' ? '1ボール' : 'Ball 1';
     if (frame === 5) return lang === 'zh' ? '兩壞球 (2B)' : lang === 'ja' ? '2ボール' : 'Ball 2';
     if (frame === 6) return lang === 'zh' ? '三壞球 (3B)' : lang === 'ja' ? '3ボール' : 'Ball 3';
-    return lang === 'zh' ? '四壞！打者上一壘・強迫進壘・自動換人' : lang === 'ja' ? '四球！一塁へ出塁・次打者へ' : 'Walk (BB)! Runner to 1B & Next Batter';
+    return lang === 'zh' ? '四壞！打者上一壘・自動換下一棒' : lang === 'ja' ? '四球！一塁へ出塁・次打者へ' : 'Walk (BB)! Runner to 1B & Next Batter';
   })();
 
+  const demoState: GameState = useMemo(() => {
+    const awayLineup = INITIAL_STATE.awayTeam.lineup.map((p, idx) =>
+      idx === 0
+        ? { ...p, atBats: isK ? ['三振'] : isBB ? ['四壞'] : [] }
+        : p
+    );
+    return {
+      ...INITIAL_STATE,
+      displayMode: 'lineup',
+      isTop: true,
+      inning: 1,
+      balls,
+      strikes,
+      outs: isK ? 1 : 0,
+      bases: [isBB, false, false],
+      animation: null,
+      isTimerRunning: false,
+      showTimer: true,
+      strikeoutAnimationTrigger: kTrigger,
+      awayTeam: {
+        ...INITIAL_STATE.awayTeam,
+        lineup: awayLineup,
+        currentBatterIndex: isK || isBB ? 1 : 0,
+      },
+      homeTeam: {
+        ...INITIAL_STATE.homeTeam,
+        pitcher: {
+          ...INITIAL_STATE.homeTeam.pitcher,
+          strikeouts: isK ? 1 : 0,
+          pitchCount: isStrikePhase ? (frame === 0 ? 1 : frame === 1 ? 2 : 3) : frame - 3,
+          stat: `P: ${isStrikePhase ? (frame === 0 ? 1 : frame === 1 ? 2 : 3) : frame - 3}`,
+        },
+      },
+    };
+  }, [balls, strikes, isK, isBB, isStrikePhase, frame, kTrigger]);
+
   return (
-    <div className="rounded-xl bg-slate-950/90 border border-slate-700/80 p-3 space-y-2.5 select-none">
-      {/* Phase Toggle Pills */}
+    <div className="rounded-xl bg-slate-950/90 border border-slate-700/80 p-2.5 space-y-2 select-none">
+      {/* Phase Toggle Buttons */}
       <div className="flex items-center justify-between gap-2 text-[10px]">
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => setFrame(0)}
@@ -677,105 +763,26 @@ const AutoKBBWalkthroughDemo: React.FC<{ lang: 'zh' | 'en' | 'ja' }> = ({ lang }
         <span className="text-slate-500 font-mono">{isStrikePhase ? 'STRIKE' : 'BALL'}</span>
       </div>
 
-      {/* Live B/S/O + Mini Diamond Visual */}
-      <div className="flex items-center justify-between gap-3 bg-slate-900/90 border border-slate-800 rounded-lg px-3 py-2">
-        <div className="space-y-1.5">
-          {/* B row */}
-          <div className="flex items-center gap-1.5">
-            <span className="w-3 text-[11px] font-black font-mono text-emerald-400">B</span>
-            <div className="flex items-center gap-1">
-              {[0, 1, 2, 3].map(i => (
-                <span
-                  key={i}
-                  className={`w-2.5 h-2.5 rounded-full transition-all duration-200 ${
-                    i < balls
-                      ? 'bg-emerald-400 shadow-[0_0_8px_#34d399] scale-110'
-                      : 'bg-slate-700/80 border border-slate-600/60'
-                  }`}
-                />
-              ))}
-            </div>
-          </div>
-          {/* S row */}
-          <div className="flex items-center gap-1.5">
-            <span className="w-3 text-[11px] font-black font-mono text-amber-400">S</span>
-            <div className="flex items-center gap-1">
-              {[0, 1, 2].map(i => (
-                <span
-                  key={i}
-                  className={`w-2.5 h-2.5 rounded-full transition-all duration-200 ${
-                    i < strikes
-                      ? 'bg-amber-400 shadow-[0_0_8px_#fbbf24] scale-110'
-                      : 'bg-slate-700/80 border border-slate-600/60'
-                  }`}
-                />
-              ))}
-            </div>
-          </div>
-          {/* O row */}
-          <div className="flex items-center gap-1.5">
-            <span className="w-3 text-[11px] font-black font-mono text-rose-400">O</span>
-            <div className="flex items-center gap-1">
-              {[0, 1].map(i => (
-                <span
-                  key={i}
-                  className={`w-2.5 h-2.5 rounded-full transition-all duration-200 ${
-                    isK && i === 0
-                      ? 'bg-rose-500 shadow-[0_0_8px_#f43f5e] scale-110'
-                      : 'bg-slate-700/80 border border-slate-600/60'
-                  }`}
-                />
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Center Result Callout + Mini Base Diamond */}
-        <div className="flex items-center gap-2.5">
-          {isK ? (
-            <span className="px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-400/60 text-rose-300 font-black text-xs tracking-wider animate-pulse">
-              K {lang === 'zh' ? '三振' : lang === 'ja' ? '三振' : 'OUT'}
-            </span>
-          ) : isBB ? (
-            <span className="px-2.5 py-1 rounded-lg bg-sky-500/20 border border-sky-400/60 text-sky-300 font-black text-xs tracking-wider animate-pulse">
-              BB {lang === 'zh' ? '保送' : lang === 'ja' ? '四球' : 'WALK'}
-            </span>
-          ) : (
-            <span className="px-2 py-1 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 font-mono font-bold text-xs">
-              {balls}-{strikes}
-            </span>
-          )}
-
-          {/* Mini 1B/2B/3B diamond */}
-          <svg viewBox="0 0 36 32" className="w-8 h-7 shrink-0" aria-hidden="true">
-            <rect
-              x="14"
-              y="3"
-              width="8"
-              height="8"
-              transform="rotate(45 18 7)"
-              className="fill-slate-800 stroke-slate-600"
-              strokeWidth="1.5"
-            />
-            <rect
-              x="4"
-              y="13"
-              width="8"
-              height="8"
-              transform="rotate(45 8 17)"
-              className="fill-slate-800 stroke-slate-600"
-              strokeWidth="1.5"
-            />
-            <rect
-              x="24"
-              y="13"
-              width="8"
-              height="8"
-              transform="rotate(45 28 17)"
-              className={isBB ? 'fill-amber-400 stroke-amber-200' : 'fill-slate-800 stroke-slate-600'}
-              strokeWidth="1.5"
-            />
-          </svg>
+      {/* Real Lineup-Mode Middle Bases & Counts Panel */}
+      <div
+        ref={previewBoxRef}
+        className="w-full aspect-[500/220] rounded-lg overflow-hidden border border-slate-700/80 bg-slate-900 relative pointer-events-none"
+      >
+        <div
+          style={{
+            width: 500,
+            height: 220,
+            transform: `scale(${previewScale})`,
+            transformOrigin: 'top left',
+          }}
+        >
+          <ScoreboardDisplay
+            state={demoState}
+            dispatch={noopDispatch}
+            language={lang}
+            isVerticalFullscreen={false}
+            lineupBasesCountOnly={true}
+          />
         </div>
       </div>
 
@@ -1016,8 +1023,9 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
 
   // Compute smart position for the floating spotlight tooltip card so it sits on the dimmed region
   const getTooltipPosition = (): React.CSSProperties => {
-    const cardW = Math.min(390, viewport.w - 24);
-    const estH = activeStep?.prepareKey === 'game-auto-k-bb' ? 400 : 250;
+    const isDemoStep = activeStep?.prepareKey === 'game-auto-k-bb';
+    const cardW = Math.min(isDemoStep ? 460 : 390, viewport.w - 24);
+    const estH = isDemoStep ? 410 : 250;
     const margin = 16;
 
     if (!spotlightRect) {

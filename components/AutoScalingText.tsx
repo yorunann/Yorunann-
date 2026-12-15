@@ -63,7 +63,7 @@ export const AutoScalingText: React.FC<AutoScalingTextProps> = ({ text, content,
       }
       window.removeEventListener('resize', updateScale);
     };
-  }, [text, content, className]);
+  }, [text, content, className, style?.fontSize]);
 
   const origin = align === 'left' ? 'left' : align === 'right' ? 'right' : 'center';
   const justify = align === 'left' ? 'justify-start' : align === 'right' ? 'justify-end' : 'justify-center';

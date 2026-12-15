@@ -1160,12 +1160,17 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
       key.startsWith('game-') ||
       key === 'sub-console' ||
       key === 'tool-timer' ||
+      key === 'mode-simple' ||
       key === 'mode-lineup' ||
-      key === 'mode-rhe'
+      key === 'mode-rhe' ||
+      key === 'lineup-font-size'
     ) {
       setActiveTab('controls');
-      if (key === 'tool-timer' || key === 'mode-lineup' || key === 'mode-rhe') {
+      if (key === 'tool-timer' || key === 'mode-simple' || key === 'mode-lineup' || key === 'mode-rhe' || key === 'lineup-font-size') {
         setIsSettingsOpen(true);
+      }
+      if (key === 'lineup-font-size') {
+        setIsLineupSizesOpen(true);
       }
     }
   }, [tourStepTrigger?.key, tourStepTrigger?.seq]);
@@ -1881,44 +1886,44 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
               </button>
 
               {/* Rows 5-6 Right: Direct On-Base Frame (Blue border, 2x3 buttons) */}
-              <div data-tour="game-onbase" className="w-full h-full border-2 border-blue-500 rounded-lg p-1.5 bg-blue-50/30 grid grid-cols-3 grid-rows-2 gap-1.5 md:col-start-2 md:row-start-5 md:row-span-2">
+              <div data-tour="game-onbase" className="w-full h-full min-h-[104px] md:min-h-0 border-2 border-blue-500 rounded-lg p-1.5 bg-blue-50/30 grid grid-cols-3 grid-rows-2 gap-1.5 md:col-start-2 md:row-start-5 md:row-span-2">
                 <button
-                  className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded text-xs sm:text-sm shadow-sm transition-transform active:scale-95 flex items-center justify-center px-1"
+                  className="min-h-[42px] md:min-h-0 py-1.5 md:py-0 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded text-xs sm:text-sm shadow-sm transition-transform active:scale-95 flex items-center justify-center px-1"
                   onClick={() => handleConfirmWalk('四壞')}
                   title={language === 'en' ? 'Base on Balls (BB)' : language === 'zh' ? '四壞球保送' : '四球'}
                 >
                   {language === 'en' ? 'BB' : language === 'zh' ? '四壞' : '四球'}
                 </button>
                 <button
-                  className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded text-xs sm:text-sm shadow-sm transition-transform active:scale-95 flex items-center justify-center px-1"
+                  className="min-h-[42px] md:min-h-0 py-1.5 md:py-0 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded text-xs sm:text-sm shadow-sm transition-transform active:scale-95 flex items-center justify-center px-1"
                   onClick={() => handleConfirmWalk('敬遠')}
                   title={language === 'en' ? 'Intentional Walk (IBB)' : language === 'zh' ? '故意四壞 (敬遠)' : '敬遠'}
                 >
                   {language === 'en' ? 'IBB' : language === 'zh' ? '敬遠' : '敬遠'}
                 </button>
                 <button
-                  className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded text-xs sm:text-sm shadow-sm transition-transform active:scale-95 flex items-center justify-center px-1"
+                  className="min-h-[42px] md:min-h-0 py-1.5 md:py-0 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded text-xs sm:text-sm shadow-sm transition-transform active:scale-95 flex items-center justify-center px-1"
                   onClick={() => handleConfirmWalk('觸身')}
                   title={language === 'en' ? 'Hit by Pitch (HBP)' : language === 'zh' ? '觸身球' : '死球'}
                 >
                   {language === 'en' ? 'HBP' : language === 'zh' ? '觸身' : '死球'}
                 </button>
                 <button
-                  className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded text-xs sm:text-sm shadow-sm transition-transform active:scale-95 flex items-center justify-center px-1"
+                  className="min-h-[42px] md:min-h-0 py-1.5 md:py-0 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded text-xs sm:text-sm shadow-sm transition-transform active:scale-95 flex items-center justify-center px-1"
                   onClick={() => handleConfirmWalk('失誤')}
                   title={language === 'en' ? 'Reach on Error (E)' : language === 'zh' ? '失誤上壘' : '失策'}
                 >
                   {language === 'en' ? 'E' : language === 'zh' ? '失誤' : '失策'}
                 </button>
                 <button
-                  className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded text-xs sm:text-sm shadow-sm transition-transform active:scale-95 flex items-center justify-center px-1"
+                  className="min-h-[42px] md:min-h-0 py-1.5 md:py-0 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded text-xs sm:text-sm shadow-sm transition-transform active:scale-95 flex items-center justify-center px-1"
                   onClick={() => handleConfirmWalk('K+WP')}
                   title={language === 'en' ? 'Wild Pitch D3K' : language === 'zh' ? '暴投不死三振' : '暴投振り逃げ'}
                 >
                   K+WP
                 </button>
                 <button
-                  className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded text-xs sm:text-sm shadow-sm transition-transform active:scale-95 flex items-center justify-center px-1"
+                  className="min-h-[42px] md:min-h-0 py-1.5 md:py-0 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded text-xs sm:text-sm shadow-sm transition-transform active:scale-95 flex items-center justify-center px-1"
                   onClick={() => handleConfirmWalk('K+PB')}
                   title={language === 'en' ? 'Passed Ball D3K' : language === 'zh' ? '捕逸不死三振' : '捕逸振り逃げ'}
                 >
@@ -2105,11 +2110,12 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
                  {/* Display Mode Toggle */}
                  <div className={language === 'ja' ? "grid grid-cols-2 gap-1" : "flex space-x-1"}>
                    <button 
+                    data-tour="mode-simple"
                     className={`flex-1 flex items-center justify-center space-x-1 px-2 py-2 rounded border text-xs transition-colors ${state.displayMode === 'default' ? 'bg-blue-100 border-blue-300 text-blue-800 font-bold' : 'bg-white border-gray-300 text-gray-500'}`}
                     onClick={() => dispatch({type: 'SET_DISPLAY_MODE', mode: 'default'})}
                   >
                      <LayoutTemplate size={12} />
-                     <span>{language === 'en' ? 'Default' : language === 'zh' ? '預設' : '基本'}</span>
+                     <span>{language === 'en' ? 'Simple' : language === 'zh' ? '簡單' : 'シンプル'}</span>
                   </button>
                   <button 
                     data-tour="mode-lineup"
@@ -2476,117 +2482,6 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
                        )}
                      </div>
 
-                     {/* Lineup Mode Settings Section */}
-                     <div className="bg-white rounded border border-slate-200 overflow-hidden shadow-xs">
-                       <div 
-                         onClick={() => setIsLineupSizesOpen(prev => !prev)}
-                         className="flex items-center justify-between p-2.5 bg-slate-100/90 hover:bg-slate-200/70 cursor-pointer select-none border-b transition-colors"
-                       >
-                         <div className="flex items-center gap-1.5 font-semibold text-slate-700 text-xs">
-                           {isLineupSizesOpen ? <ChevronDown size={14} className="text-slate-500" /> : <ChevronRight size={14} className="text-slate-500" />}
-                           <span>{language === "en" ? "Lineup Mode Sizes" : language === "zh" ? "打線模式大小設定" : "オーダーモードサイズ設定"}</span>
-                         </div>
-                         <button
-                           onClick={(e) => {
-                             e.stopPropagation();
-                             dispatch({ type: "UPDATE_META", field: "lineupLogoSize", value: 64 });
-                             dispatch({ type: "UPDATE_META", field: "lineupTeamNameSize", value: 36 });
-                             dispatch({ type: "UPDATE_META", field: "lineupPlayerNameSize", value: 16 });
-                           }}
-                           className="px-2 py-0.5 text-[10px] bg-slate-200 hover:bg-slate-300 text-slate-700 rounded flex items-center gap-1 transition-colors font-medium"
-                           title={language === "en" ? "Reset lineup mode sizes to default" : language === "zh" ? "重置打線模式大小為默認" : "打線サイズをリセット"}
-                         >
-                           <RotateCcw size={10} />
-                           <span>{language === "en" ? "Reset All" : language === "zh" ? "重置全部" : "全重置"}</span>
-                         </button>
-                       </div>
-
-                       {isLineupSizesOpen && (
-                         <div className="p-2.5 space-y-2 text-xs">
-                           {/* Lineup Logo Size */}
-                           <div className="flex items-center justify-between gap-1.5">
-                             <span className="text-slate-600 whitespace-nowrap min-w-[70px]">{language === "en" ? "Team Logo" : language === "zh" ? "打線隊徽大小" : "チームロゴ"}</span>
-                             <div className="flex items-center gap-1 flex-1 justify-end">
-                               <input type="range" min="24" max="120" value={state.meta.lineupLogoSize ?? 64} onChange={(e) => dispatch({ type: "UPDATE_META", field: "lineupLogoSize", value: parseInt(e.target.value) || 24 })} className="w-14 sm:w-20 accent-blue-600" />
-                               <input
-                                 type="number"
-                                 min="24"
-                                 max="120"
-                                 value={state.meta.lineupLogoSize ?? 64}
-                                 onChange={(e) => {
-                                   const val = parseInt(e.target.value);
-                                   if (!isNaN(val)) dispatch({ type: "UPDATE_META", field: "lineupLogoSize", value: val });
-                                 }}
-                                 className="w-11 text-center font-mono text-[11px] text-slate-700 bg-white border border-slate-300 rounded px-1 py-0.5 outline-none focus:border-blue-500"
-                               />
-                               <button
-                                 onClick={() => dispatch({ type: "UPDATE_META", field: "lineupLogoSize", value: 64 })}
-                                 className="px-1.5 py-0.5 text-[10px] bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 rounded flex items-center gap-0.5 shrink-0 transition-colors"
-                                 title={language === "en" ? "Reset to default (64)" : language === "zh" ? "重置為默認 (64)" : "デフォルト (64)"}
-                               >
-                                 <RotateCcw size={9} />
-                                 <span>{language === "en" ? "Reset" : language === "zh" ? "重置" : "デフォルト"}</span>
-                               </button>
-                             </div>
-                           </div>
-
-                           {/* Lineup Team Name Size */}
-                           <div className="flex items-center justify-between gap-1.5">
-                             <span className="text-slate-600 whitespace-nowrap min-w-[70px]">{language === "en" ? "Team Name" : language === "zh" ? "打線隊名大小" : "チーム名"}</span>
-                             <div className="flex items-center gap-1 flex-1 justify-end">
-                               <input type="range" min="16" max="72" value={state.meta.lineupTeamNameSize ?? 36} onChange={(e) => dispatch({ type: "UPDATE_META", field: "lineupTeamNameSize", value: parseInt(e.target.value) || 16 })} className="w-14 sm:w-20 accent-blue-600" />
-                               <input
-                                 type="number"
-                                 min="16"
-                                 max="72"
-                                 value={state.meta.lineupTeamNameSize ?? 36}
-                                 onChange={(e) => {
-                                   const val = parseInt(e.target.value);
-                                   if (!isNaN(val)) dispatch({ type: "UPDATE_META", field: "lineupTeamNameSize", value: val });
-                                 }}
-                                 className="w-11 text-center font-mono text-[11px] text-slate-700 bg-white border border-slate-300 rounded px-1 py-0.5 outline-none focus:border-blue-500"
-                               />
-                               <button
-                                 onClick={() => dispatch({ type: "UPDATE_META", field: "lineupTeamNameSize", value: 36 })}
-                                 className="px-1.5 py-0.5 text-[10px] bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 rounded flex items-center gap-0.5 shrink-0 transition-colors"
-                                 title={language === "en" ? "Reset to default (36)" : language === "zh" ? "重置為默認 (36)" : "デフォルト (36)"}
-                               >
-                                 <RotateCcw size={9} />
-                                 <span>{language === "en" ? "Reset" : language === "zh" ? "重置" : "デフォルト"}</span>
-                               </button>
-                             </div>
-                           </div>
-
-                           {/* Lineup Player Name Size */}
-                           <div className="flex items-center justify-between gap-1.5">
-                             <span className="text-slate-600 whitespace-nowrap min-w-[70px]">{language === "en" ? "Player Name" : language === "zh" ? "球員名稱大小" : "選手名"}</span>
-                             <div className="flex items-center gap-1 flex-1 justify-end">
-                               <input type="range" min="10" max="40" value={state.meta.lineupPlayerNameSize ?? 16} onChange={(e) => dispatch({ type: "UPDATE_META", field: "lineupPlayerNameSize", value: parseInt(e.target.value) || 10 })} className="w-14 sm:w-20 accent-blue-600" />
-                               <input
-                                 type="number"
-                                 min="10"
-                                 max="40"
-                                 value={state.meta.lineupPlayerNameSize ?? 16}
-                                 onChange={(e) => {
-                                   const val = parseInt(e.target.value);
-                                   if (!isNaN(val)) dispatch({ type: "UPDATE_META", field: "lineupPlayerNameSize", value: val });
-                                 }}
-                                 className="w-11 text-center font-mono text-[11px] text-slate-700 bg-white border border-slate-300 rounded px-1 py-0.5 outline-none focus:border-blue-500"
-                               />
-                               <button
-                                 onClick={() => dispatch({ type: "UPDATE_META", field: "lineupPlayerNameSize", value: 16 })}
-                                 className="px-1.5 py-0.5 text-[10px] bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 rounded flex items-center gap-0.5 shrink-0 transition-colors"
-                                 title={language === "en" ? "Reset to default (16)" : language === "zh" ? "重置為默認 (16)" : "デフォルト (16)"}
-                               >
-                                 <RotateCcw size={9} />
-                                 <span>{language === "en" ? "Reset" : language === "zh" ? "重置" : "デフォルト"}</span>
-                               </button>
-                             </div>
-                           </div>
-                         </div>
-                       )}
-                     </div>
-
                      {/* Layout Dimensions Section */}
                      <div className="bg-white rounded border border-slate-200 overflow-hidden shadow-xs">
                        <div 
@@ -2772,6 +2667,122 @@ export const ScoreboardControls: React.FC<ControlsProps> = ({ state, dispatch, l
                      </div>
                   </div>
                 )}
+             </div>
+
+             {/* Independent Lineup Mode Size Settings Section */}
+             <div data-tour="settings-lineup-sizes" className="mt-4 pt-4 border-t w-full">
+               <h4 className="font-semibold text-gray-600 text-xs uppercase mb-2">
+                 {language === 'en' ? 'Lineup Mode Settings' : language === 'zh' ? '打線模式設定' : '打順モード設定'}
+               </h4>
+               <div className="bg-white rounded border border-slate-200 overflow-hidden shadow-xs">
+                 <div 
+                   onClick={() => setIsLineupSizesOpen(prev => !prev)}
+                   className="flex items-center justify-between p-2.5 bg-slate-100/90 hover:bg-slate-200/70 cursor-pointer select-none border-b transition-colors"
+                 >
+                   <div className="flex items-center gap-1.5 font-semibold text-slate-700 text-xs">
+                     {isLineupSizesOpen ? <ChevronDown size={14} className="text-slate-500" /> : <ChevronRight size={14} className="text-slate-500" />}
+                     <span>{language === "en" ? "Lineup Mode Font & Logo Sizes" : language === "zh" ? "打線模式字體與大小設定" : "打順モード文字・ロゴサイズ設定"}</span>
+                   </div>
+                   <button
+                     onClick={(e) => {
+                       e.stopPropagation();
+                       dispatch({ type: "UPDATE_META", field: "lineupLogoSize", value: 64 });
+                       dispatch({ type: "UPDATE_META", field: "lineupTeamNameSize", value: 36 });
+                       dispatch({ type: "UPDATE_META", field: "lineupPlayerNameSize", value: 16 });
+                     }}
+                     className="px-2 py-0.5 text-[10px] bg-slate-200 hover:bg-slate-300 text-slate-700 rounded flex items-center gap-1 transition-colors font-medium"
+                     title={language === "en" ? "Reset lineup mode sizes to default" : language === "zh" ? "重置打線模式大小為默認" : "打順サイズをリセット"}
+                   >
+                     <RotateCcw size={10} />
+                     <span>{language === "en" ? "Reset All" : language === "zh" ? "重置全部" : "全重置"}</span>
+                   </button>
+                 </div>
+
+                 {isLineupSizesOpen && (
+                   <div className="p-2.5 space-y-2 text-xs">
+                     {/* Lineup Logo Size */}
+                     <div className="flex items-center justify-between gap-1.5">
+                       <span className="text-slate-600 whitespace-nowrap min-w-[70px]">{language === "en" ? "Team Logo" : language === "zh" ? "打線隊徽大小" : "チームロゴ"}</span>
+                       <div className="flex items-center gap-1 flex-1 justify-end">
+                         <input type="range" min="24" max="120" value={state.meta.lineupLogoSize ?? 64} onChange={(e) => dispatch({ type: "UPDATE_META", field: "lineupLogoSize", value: parseInt(e.target.value) || 24 })} className="w-14 sm:w-20 accent-blue-600" />
+                         <input
+                           type="number"
+                           min="24"
+                           max="120"
+                           value={state.meta.lineupLogoSize ?? 64}
+                           onChange={(e) => {
+                             const val = parseInt(e.target.value);
+                             if (!isNaN(val)) dispatch({ type: "UPDATE_META", field: "lineupLogoSize", value: val });
+                           }}
+                           className="w-11 text-center font-mono text-[11px] text-slate-700 bg-white border border-slate-300 rounded px-1 py-0.5 outline-none focus:border-blue-500"
+                         />
+                         <button
+                           onClick={() => dispatch({ type: "UPDATE_META", field: "lineupLogoSize", value: 64 })}
+                           className="px-1.5 py-0.5 text-[10px] bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 rounded flex items-center gap-0.5 shrink-0 transition-colors"
+                           title={language === "en" ? "Reset to default (64)" : language === "zh" ? "重置為默認 (64)" : "デフォルト (64)"}
+                         >
+                           <RotateCcw size={9} />
+                           <span>{language === "en" ? "Reset" : language === "zh" ? "重置" : "デフォルト"}</span>
+                         </button>
+                       </div>
+                     </div>
+
+                     {/* Lineup Team Name Size */}
+                     <div className="flex items-center justify-between gap-1.5">
+                       <span className="text-slate-600 whitespace-nowrap min-w-[70px]">{language === "en" ? "Team Name" : language === "zh" ? "打線隊名大小" : "チーム名"}</span>
+                       <div className="flex items-center gap-1 flex-1 justify-end">
+                         <input type="range" min="16" max="72" value={state.meta.lineupTeamNameSize ?? 36} onChange={(e) => dispatch({ type: "UPDATE_META", field: "lineupTeamNameSize", value: parseInt(e.target.value) || 16 })} className="w-14 sm:w-20 accent-blue-600" />
+                         <input
+                           type="number"
+                           min="16"
+                           max="72"
+                           value={state.meta.lineupTeamNameSize ?? 36}
+                           onChange={(e) => {
+                             const val = parseInt(e.target.value);
+                             if (!isNaN(val)) dispatch({ type: "UPDATE_META", field: "lineupTeamNameSize", value: val });
+                           }}
+                           className="w-11 text-center font-mono text-[11px] text-slate-700 bg-white border border-slate-300 rounded px-1 py-0.5 outline-none focus:border-blue-500"
+                         />
+                         <button
+                           onClick={() => dispatch({ type: "UPDATE_META", field: "lineupTeamNameSize", value: 36 })}
+                           className="px-1.5 py-0.5 text-[10px] bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 rounded flex items-center gap-0.5 shrink-0 transition-colors"
+                           title={language === "en" ? "Reset to default (36)" : language === "zh" ? "重置為默認 (36)" : "デフォルト (36)"}
+                         >
+                           <RotateCcw size={9} />
+                           <span>{language === "en" ? "Reset" : language === "zh" ? "重置" : "デフォルト"}</span>
+                         </button>
+                       </div>
+                     </div>
+
+                     {/* Lineup Player Name Size */}
+                     <div className="flex items-center justify-between gap-1.5">
+                       <span className="text-slate-600 whitespace-nowrap min-w-[70px]">{language === "en" ? "Player Name" : language === "zh" ? "球員名稱大小" : "選手名"}</span>
+                       <div className="flex items-center gap-1 flex-1 justify-end">
+                         <input type="range" min="10" max="40" value={state.meta.lineupPlayerNameSize ?? 16} onChange={(e) => dispatch({ type: "UPDATE_META", field: "lineupPlayerNameSize", value: parseInt(e.target.value) || 10 })} className="w-14 sm:w-20 accent-blue-600" />
+                         <input
+                           type="number"
+                           min="10"
+                           max="40"
+                           value={state.meta.lineupPlayerNameSize ?? 16}
+                           onChange={(e) => {
+                             const val = parseInt(e.target.value);
+                             if (!isNaN(val)) dispatch({ type: "UPDATE_META", field: "lineupPlayerNameSize", value: val });
+                           }}
+                           className="w-11 text-center font-mono text-[11px] text-slate-700 bg-white border border-slate-300 rounded px-1 py-0.5 outline-none focus:border-blue-500"
+                         />
+                         <button
+                           onClick={() => dispatch({ type: "UPDATE_META", field: "lineupPlayerNameSize", value: 16 })}
+                           className="px-1.5 py-0.5 text-[10px] bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 rounded flex items-center gap-0.5 shrink-0 transition-colors"
+                           title={language === "en" ? "Reset to default (16)" : language === "zh" ? "重置為默認 (16)" : "デフォルト (16)"}
+                         >
+                           <RotateCcw size={9} />
+                           <span>{language === "en" ? "Reset" : language === "zh" ? "重置" : "デフォルト"}</span>
+                         </button>
+                       </div>
+                     </div>
+                   </div>
+                 )}
+               </div>
              </div>
                </div>
              )}

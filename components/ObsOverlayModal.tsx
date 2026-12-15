@@ -132,15 +132,15 @@ const GRAPHIC_CARDS: GraphicCardDef[] = [
   {
     key: 'default',
     cardParam: 'default',
-    titleZh: '經典全景大計分板 (Classic Board)',
-    titleEn: 'Classic Full Stadium Scoreboard',
-    titleJa: 'クラシックスコアボード',
-    descZh: '傳統全螢幕球場計分大看板，大鐘與外野看台式經典版面，資訊最完整。',
-    descEn: 'Traditional full stadium scoreboard layout with big clock and comprehensive field stats.',
-    descJa: '球場風クラシックフルスクリーン大看板。大時計・総合スコアの定番デザイン。',
-    badgeZh: '全景大看板',
-    badgeEn: 'Full Board',
-    badgeJa: '全体ボード',
+    titleZh: '簡單模式大計分板 (Simple Board)',
+    titleEn: 'Simple Full Stadium Scoreboard',
+    titleJa: 'シンプルスコアボード',
+    descZh: '傳統簡潔全螢幕球場計分大看板，清晰呈現比分、隊徽、局數與球數資訊。',
+    descEn: 'Clean full stadium scoreboard layout with scores, logos, inning, and count info.',
+    descJa: '球場風のシンプルフルスクリーン大看板。得点・ロゴ・イニングを見やすく表示。',
+    badgeZh: '簡單模式',
+    badgeEn: 'Simple Mode',
+    badgeJa: 'シンプル',
     badgeColor: 'bg-cyan-500/20 text-cyan-400 border-cyan-500/30',
     icon: LayoutTemplate,
     recommendedSize: '1920 × 1080',
@@ -313,7 +313,7 @@ export const ObsOverlayModal: React.FC<ObsOverlayModalProps> = ({
                   OBS Multi-Card
                 </span>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-                  v3.6.5
+                  v3.7
                 </span>
               </div>
               <p className="text-xs text-slate-400 mt-0.5 line-clamp-1">{t.subtitle}</p>
@@ -598,7 +598,7 @@ export const ObsOverlayModal: React.FC<ObsOverlayModalProps> = ({
                       broadcast: language === 'zh' ? '轉播比分條' : 'Broadcast',
                       lineup: language === 'zh' ? '先發打線卡' : 'Lineup',
                       rhe: language === 'zh' ? '局間 RHE' : 'Box (RHE)',
-                      default: language === 'zh' ? '經典全景板' : 'Classic',
+                      default: language === 'zh' ? '簡單模式' : 'Simple',
                     };
                     return (
                       <button
@@ -695,7 +695,7 @@ export const ObsOverlayModal: React.FC<ObsOverlayModalProps> = ({
         {/* Footer */}
         <div className="p-4 border-t border-slate-800 bg-slate-950/80 flex items-center justify-between shrink-0">
           <div className="text-[11px] text-slate-500">
-            OBS Studio 28+ / Streamlabs Desktop Compatible • v3.6.5
+            OBS Studio 28+ / Streamlabs Desktop Compatible • v3.7
           </div>
           <button
             onClick={onClose}
