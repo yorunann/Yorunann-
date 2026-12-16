@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+/// <reference types="vite-plugin-pwa/client" />
 
 interface ImportMetaEnv {
   /** scoresheet API relay base. Defaults to the Vite dev proxy at /scoresheet-api */

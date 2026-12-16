@@ -20,6 +20,7 @@ import { ScoresheetSyncModal } from './components/ScoresheetSyncModal';
 import { extractScoresheetGameId } from './utils/scoresheetSync';
 import { decodeMatchData } from './utils/matchCodec';
 import { RunnerResolutionModal, needsRunnerPrompt } from './components/RunnerResolutionModal';
+import { PWAInstallButton } from './components/PWAInstallButton';
 
 import { reducer } from './reducer';
 
@@ -1231,6 +1232,7 @@ export const App: React.FC = () => {
             >
               {isFullscreen || isPseudoFullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
             </button>
+            <PWAInstallButton isExpanded={isToolbarExpanded} language={consoleLanguage} />
             <div className="w-px h-6 bg-slate-700 mx-1"></div>
             <button
               data-tour="header-settings-btn"

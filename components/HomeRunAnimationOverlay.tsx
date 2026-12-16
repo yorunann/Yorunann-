@@ -383,7 +383,7 @@ export const HomeRunAnimationOverlay: React.FC<HomeRunAnimationOverlayProps> = (
                     text={mainTitle}
                     content={
                       <span
-                        className={`whitespace-nowrap break-keep leading-none select-none inline-block drop-shadow-[0_6px_18px_rgba(0,0,0,0.65)] ${
+                        className={`whitespace-nowrap break-keep leading-none select-none inline-block ${
                           isBroadcast
                             ? 'text-3xl'
                             : isPreview
@@ -734,7 +734,7 @@ export const HomeRunAnimationOverlay: React.FC<HomeRunAnimationOverlayProps> = (
                   text={mainTitle}
                   content={
                     <span
-                      className={`whitespace-nowrap break-keep leading-none select-none inline-block drop-shadow-[0_10px_28px_rgba(0,0,0,0.7)] ${
+                      className={`whitespace-nowrap break-keep leading-none select-none inline-block ${
                         isBroadcast
                           ? 'text-3xl'
                           : isPreview
@@ -854,20 +854,12 @@ export const HomeRunAnimationOverlay: React.FC<HomeRunAnimationOverlayProps> = (
                         : 'text-6xl sm:text-8xl md:text-[10rem] xl:text-[12rem]'
                     } ${
                       animation.type === 'homerun'
-                        ? isBroadcast
-                          ? 'text-white drop-shadow-[0_10px_20px_rgba(0,0,0,0.5)]'
-                          : 'text-white drop-shadow-[0_20px_40px_rgba(0,0,0,0.5)]'
+                        ? 'text-white'
                         : animation.type === '2-run-homer'
-                        ? isBroadcast
-                          ? 'text-yellow-200 drop-shadow-[0_10px_20px_rgba(0,0,0,0.5)]'
-                          : 'text-yellow-200 drop-shadow-[0_20px_40px_rgba(0,0,0,0.5)]'
+                        ? 'text-yellow-200'
                         : animation.type === '3-run-homer'
-                        ? isBroadcast
-                          ? 'text-orange-400 drop-shadow-[0_10px_20px_rgba(0,0,0,0.5)]'
-                          : 'text-orange-400 drop-shadow-[0_20px_40px_rgba(0,0,0,0.5)]'
-                        : isBroadcast
-                        ? 'text-transparent bg-clip-text bg-gradient-to-b from-red-600 via-red-500 to-yellow-400 drop-shadow-[0_10px_20px_rgba(0,0,0,0.5)]'
-                        : 'text-transparent bg-clip-text bg-gradient-to-b from-red-600 via-red-500 to-yellow-400 drop-shadow-[0_20px_40px_rgba(0,0,0,0.5)]'
+                        ? 'text-orange-400'
+                        : 'text-transparent bg-clip-text bg-gradient-to-b from-red-600 via-red-500 to-yellow-400'
                     }`}
                   >
                     {mainTitle}
