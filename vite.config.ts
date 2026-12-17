@@ -1,6 +1,7 @@
 import path from 'path';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(({ mode }) => {
@@ -13,17 +14,10 @@ export default defineConfig(({ mode }) => {
         hmr: process.env.DISABLE_HMR !== 'true',
       },
       plugins: [
+        tailwindcss(),
         react(),
         VitePWA({
           registerType: 'autoUpdate',
-          includeAssets: [
-            'favicon.ico',
-            'favicon-32x32.png',
-            'apple-touch-icon.png',
-            'pwa-192x192.png',
-            'pwa-512x512.png',
-            'pwa-maskable-512x512.png',
-          ],
           manifest: {
             id: '/',
             name: '棒球電子計分板',
@@ -56,10 +50,31 @@ export default defineConfig(({ mode }) => {
             ],
           },
           workbox: {
-            globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
-            maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+            cleanupOutdatedCaches: true,
+            clientsClaim: true,
+            skipWaiting: true,
+            globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,webmanifest}'],
+            maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
+            ignoreURLParametersMatching: [/.*/],
+            navigateFallback: 'index.html',
             navigateFallbackDenylist: [/^\/scoresheet-api/],
             runtimeCaching: [
+              {
+                urlPattern: ({ url, sameOrigin }) =>
+                  sameOrigin && !url.pathname.startsWith('/scoresheet-api'),
+                handler: 'NetworkFirst',
+                options: {
+                  cacheName: 'app-same-origin-cache',
+                  networkTimeoutSeconds: 3,
+                  expiration: {
+                    maxEntries: 250,
+                    maxAgeSeconds: 60 * 60 * 24 * 30,
+                  },
+                  cacheableResponse: {
+                    statuses: [0, 200],
+                  },
+                },
+              },
               {
                 urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
                 handler: 'CacheFirst',
@@ -93,6 +108,8 @@ export default defineConfig(({ mode }) => {
           devOptions: {
             enabled: true,
             type: 'module',
+            navigateFallback: 'index.html',
+            navigateFallbackAllowlist: [/^\//],
           },
         }),
       ],

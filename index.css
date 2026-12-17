@@ -1,0 +1,119 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "Noto Sans TC", sans-serif;
+  --font-display: "Chakra Petch", "Noto Sans TC", sans-serif;
+  --font-rammetto: "Rammetto One", cursive;
+  --color-led-green: #00ff41;
+  --color-led-red: #ff3b30;
+  --color-led-yellow: #ffcc00;
+  --color-led-off: #2a2a2a;
+}
+
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentColor);
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@font-face {
+  font-family: "LINE Seed JP";
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+  src: local("LINE Seed JP ExtraBold"), url("/fonts/LINESeedJP_OTF_Eb.woff2") format("woff2");
+}
+@font-face {
+  font-family: "LINE Seed JP";
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+  src: local("LINE Seed JP ExtraBold"), url("/fonts/LINESeedJP_OTF_Eb.woff2") format("woff2");
+}
+@font-face {
+  font-family: "LINE Seed JP";
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  src: local("LINE Seed JP Bold"), url("/fonts/LINESeedJP_OTF_Bd.woff2") format("woff2");
+}
+
+html,
+body,
+#root {
+  background-color: #0f172a;
+  color: white;
+  overflow: hidden !important;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.4);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.5);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(203, 213, 225, 0.8);
+}
+
+html.obs-mode,
+body.obs-mode,
+body.obs-mode #root {
+  background: transparent !important;
+  background-color: transparent !important;
+  overflow: hidden !important;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+.no-scrollbar {
+  -ms-overflow-style: none !important;
+  scrollbar-width: none !important;
+  overflow: hidden;
+}
+
+@keyframes score-flash {
+  0% {
+    color: #fef08a;
+    transform: scale(1.1);
+  }
+  100% {
+    color: white;
+    transform: scale(1);
+  }
+}
+
+@keyframes pop-in {
+  0% {
+    transform: scale(1.5);
+    filter: brightness(1.5);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+
+.animate-pop-in {
+  animation: pop-in 0.2s ease-out forwards;
+}
