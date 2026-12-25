@@ -884,32 +884,24 @@ const TeamEditor: React.FC<{ teamKey: 'home' | 'away', state: GameState, dispatc
       </div>
 
       {/* Active Swap Selection Banner */}
-      {(selectedPlayerId || selectedPosId) && (() => {
-        const targetPlayer = [...draft.lineup, ...draft.bench].find(p => p.id === (selectedPlayerId || selectedPosId));
+      {selectedPlayerId && (() => {
+        const targetPlayer = [...draft.lineup, ...draft.bench].find(p => p.id === selectedPlayerId);
         return (
           <div
             data-roster-interactive="true"
             data-roster-team={teamKey}
-            className={`mt-2 p-2 rounded-lg border text-xs flex flex-wrap items-center justify-between gap-2 shadow-sm ${
-              selectedPlayerId
-                ? 'bg-indigo-50 border-indigo-300 text-indigo-900'
-                : 'bg-blue-50 border-blue-300 text-blue-900'
-            }`}
+            className="mt-2 p-2 rounded-lg border text-xs flex flex-wrap items-center justify-between gap-2 shadow-sm bg-indigo-50 border-indigo-300 text-indigo-900"
           >
             <div className="flex items-center gap-1.5 min-w-0">
               <ArrowLeftRight size={14} className="shrink-0" />
               <span className="font-bold truncate">
-                {selectedPlayerId
-                  ? (language === 'zh'
-                      ? `已選取「${targetPlayer?.name || targetPlayer?.number || '球員'}」：點擊任一打線或板凳球員即可直接交換（點空白處取消）`
-                      : `Selected "${targetPlayer?.name || 'Player'}": Click any lineup/bench player to swap`)
-                  : (language === 'zh'
-                      ? `已選取守位「${targetPlayer?.position || 'Pos'}」：點擊另一位守位即可互換（點空白處取消）`
-                      : `Selected position "${targetPlayer?.position || 'Pos'}": Click another position to swap`)}
+                {language === 'zh'
+                  ? `已選取「${targetPlayer?.name || targetPlayer?.number || '球員'}」：點擊任一打線或板凳球員即可直接交換（點空白處取消）`
+                  : `Selected "${targetPlayer?.name || 'Player'}": Click any lineup/bench player to swap`}
               </span>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
-              {selectedPlayerId && !isBenchOpen && draft.bench.length > 0 && (
+              {!isBenchOpen && draft.bench.length > 0 && (
                 <button
                   type="button"
                   onClick={() => setIsBenchOpen(true)}
@@ -918,7 +910,7 @@ const TeamEditor: React.FC<{ teamKey: 'home' | 'away', state: GameState, dispatc
                   {language === 'zh' ? '展開板凳' : 'Open Bench'}
                 </button>
               )}
-              {selectedPlayerId && !isLineupOpen && draft.lineup.length > 0 && (
+              {!isLineupOpen && draft.lineup.length > 0 && (
                 <button
                   type="button"
                   onClick={() => setIsLineupOpen(true)}
