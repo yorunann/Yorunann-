@@ -77,6 +77,37 @@ export const createPlateAppearanceRecord = (
   };
 };
 
+export const formatPositionZh = (pos?: string): string => {
+  const raw = (pos || '').trim();
+  if (!raw) return '未指定';
+  const upper = raw.toUpperCase();
+  const map: Record<string, string> = {
+    'P': '投手',
+    '1': '投手',
+    'C': '捕手',
+    '2': '捕手',
+    '1B': '一壘手',
+    '3': '一壘手',
+    '2B': '二壘手',
+    '4': '二壘手',
+    '3B': '三壘手',
+    '5': '三壘手',
+    'SS': '游擊手',
+    '6': '游擊手',
+    'LF': '左外野手',
+    '7': '左外野手',
+    'CF': '中外野手',
+    '8': '中外野手',
+    'RF': '右外野手',
+    '9': '右外野手',
+    'DH': '指定打擊',
+    'PH': '代打',
+    'PR': '代跑',
+    'BN': '板凳',
+  };
+  return map[upper] || raw;
+};
+
 export const createSubstitutionRecord = (
   state: GameState,
   detail: SubstitutionDetail
@@ -93,10 +124,26 @@ export const createSubstitutionRecord = (
     ? '換投'
     : detail.subType === 'pinch_hit'
       ? '代打/替換'
-      : '球員調度';
+      : detail.subType === 'position_change'
+        ? '換守位'
+        : '球員調度';
 
   const outLabel = detail.outgoingName ? `#${detail.outgoingNumber || '--'} ${detail.outgoingName}` : '板凳';
   const inLabel = `#${detail.incomingNumber || '--'} ${detail.incomingName || '球員'}`;
+
+  let resultText = `${subLabel}: ${outLabel} → ${inLabel}`;
+  if (detail.subType === 'position_change') {
+    const prevPosLabel = formatPositionZh(detail.previousPosition);
+    const nextPosLabel = formatPositionZh(detail.position);
+    const pName = detail.incomingName || detail.outgoingName || '球員';
+    resultText = `更換守位：${prevPosLabel}-${pName}=>${nextPosLabel}-${pName}`;
+  } else if (detail.subType === 'pinch_hit' && (detail.previousPosition || detail.position)) {
+    const prevPosPrefix = detail.previousPosition ? `${formatPositionZh(detail.previousPosition)}-` : '';
+    const nextPosPrefix = detail.position ? `${formatPositionZh(detail.position)}-` : '';
+    resultText = `更換選手：${prevPosPrefix}${detail.outgoingName || '板凳'}=>${nextPosPrefix}${detail.incomingName || '球員'}`;
+  } else if (detail.subType === 'pitcher_change') {
+    resultText = `更換投手：${detail.outgoingName || '---'}=>${detail.incomingName || '---'}`;
+  }
 
   return {
     id: `sub-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
@@ -120,7 +167,7 @@ export const createSubstitutionRecord = (
     bases: [...state.bases] as [boolean, boolean, boolean],
     balls: state.balls,
     strikes: state.strikes,
-    result: `${subLabel}: ${outLabel} → ${inLabel}`,
+    result: resultText,
     rbi: 0,
     runs: 0,
     awayScore: state.awayTeam.score,
@@ -2916,10 +2963,11 @@ function baseReducer(state: GameState, action: ActionType): GameState {
           );
         }
 
-        // Detect bench -> lineup substitutions made via TeamEditor
+        // Detect bench -> lineup substitutions & defensive position changes made via TeamEditor
         if (newConfig.lineup) {
           const prevBenchIds = new Set(prevTeam.bench.map(bp => bp.id));
           const newLineupIds = new Set(newConfig.lineup.map(lp => lp.id));
+          const prevLineupById = new Map(prevTeam.lineup.map(lp => [lp.id, lp]));
           newConfig.lineup.forEach((newPlayer, idx) => {
             const oldPlayer = prevTeam.lineup[idx];
             if (oldPlayer && oldPlayer.id !== newPlayer.id && prevBenchIds.has(newPlayer.id) && !newLineupIds.has(oldPlayer.id)) {
@@ -2933,9 +2981,33 @@ function baseReducer(state: GameState, action: ActionType): GameState {
                   incomingName: newPlayer.name || '---',
                   incomingNumber: newPlayer.number || '--',
                   orderIndex: idx + 1,
-                  position: newPlayer.position || 'PH'
+                  previousPosition: oldPlayer.position || undefined,
+                  position: newPlayer.position || ((action.team === 'home' ? state.isTop : !state.isTop) ? (oldPlayer.position || undefined) : 'PH')
                 })
               );
+              return;
+            }
+
+            const samePlayerPrev = prevLineupById.get(newPlayer.id);
+            if (samePlayerPrev) {
+              const prevPos = (samePlayerPrev.position || '').trim();
+              const nextPos = (newPlayer.position || '').trim();
+              if (prevPos !== nextPos) {
+                addedSubRecords.push(
+                  createSubstitutionRecord(state, {
+                    subType: 'position_change',
+                    team: action.team === 'home' ? 'home' : 'away',
+                    teamName: newConfig.name || prevTeam.name || (action.team === 'home' ? '主隊' : '客隊'),
+                    outgoingName: newPlayer.name || samePlayerPrev.name || '---',
+                    outgoingNumber: newPlayer.number || samePlayerPrev.number || '--',
+                    incomingName: newPlayer.name || samePlayerPrev.name || '---',
+                    incomingNumber: newPlayer.number || samePlayerPrev.number || '--',
+                    orderIndex: idx + 1,
+                    previousPosition: prevPos || undefined,
+                    position: nextPos || undefined
+                  })
+                );
+              }
             }
           });
         }
@@ -3042,16 +3114,40 @@ function baseReducer(state: GameState, action: ActionType): GameState {
     case 'UPDATE_LINEUP_PLAYER': {
       const tKey = action.team === 'home' ? 'homeTeam' : 'awayTeam';
       const newLineup = [...state[tKey].lineup];
+      let nextPlayByPlay = state.playByPlay;
       if (newLineup[action.index]) {
+        const prevPlayer = newLineup[action.index];
         let val = action.value;
         if (action.field === 'position' && typeof val === 'string') {
           if (val.trim() === '代打' || val.trim().toLowerCase() === 'ph') val = 'PH';
           else if (val.trim() === '代跑' || val.trim().toLowerCase() === 'pr') val = 'PR';
         }
-        newLineup[action.index] = { ...newLineup[action.index], [action.field]: val };
+        newLineup[action.index] = { ...prevPlayer, [action.field]: val };
+        if (action.field === 'position' && hasGameActivity(state)) {
+          const prevPos = (prevPlayer.position || '').trim();
+          const nextPos = String(val || '').trim();
+          if (prevPos !== nextPos) {
+            nextPlayByPlay = [
+              ...(state.playByPlay || []),
+              createSubstitutionRecord(state, {
+                subType: 'position_change',
+                team: action.team === 'home' ? 'home' : 'away',
+                teamName: state[tKey].name || (action.team === 'home' ? '主隊' : '客隊'),
+                outgoingName: prevPlayer.name || '---',
+                outgoingNumber: prevPlayer.number || '--',
+                incomingName: prevPlayer.name || '---',
+                incomingNumber: prevPlayer.number || '--',
+                orderIndex: action.index + 1,
+                previousPosition: prevPos || undefined,
+                position: nextPos || undefined
+              })
+            ];
+          }
+        }
       }
       return {
         ...state,
+        playByPlay: nextPlayByPlay,
         [tKey]: { ...state[tKey], lineup: newLineup }
       };
     }
@@ -3082,7 +3178,9 @@ function baseReducer(state: GameState, action: ActionType): GameState {
       const player = state[tKey].bench[action.index];
       if (!player) return state;
       const newBench = state[tKey].bench.filter((_, i) => i !== action.index);
-      const newLineup = [...state[tKey].lineup, { ...player, position: 'PH' }];
+      const isTeamDefending = action.team === 'home' ? state.isTop : !state.isTop;
+      const incomingPosition = isTeamDefending ? (player.position || '') : 'PH';
+      const newLineup = [...state[tKey].lineup, { ...player, position: incomingPosition }];
       const nextPbp = hasGameActivity(state)
         ? [
             ...(state.playByPlay || []),
@@ -3095,7 +3193,7 @@ function baseReducer(state: GameState, action: ActionType): GameState {
               incomingName: player.name || '---',
               incomingNumber: player.number || '--',
               orderIndex: newLineup.length,
-              position: 'PH'
+              position: incomingPosition || undefined
             })
           ]
         : state.playByPlay;
@@ -3181,10 +3279,12 @@ function baseReducer(state: GameState, action: ActionType): GameState {
         ? [...lineupPlayer.previousPlayers, { ...lineupPlayer, previousPlayers: undefined, isStarter: false }]
         : [{ ...lineupPlayer, previousPlayers: undefined, isStarter: true }];
 
-      // 換代打的時候 守位要自動改成PH
+      // 進攻時換代打自動改成 PH；守備時換人維持原守位
+      const isTeamDefending = action.team === 'home' ? state.isTop : !state.isTop;
+      const incomingPosition = isTeamDefending ? (lineupPlayer.position || '') : 'PH';
       const substitutedPlayer: Player = { 
         ...benchPlayer, 
-        position: 'PH',
+        position: incomingPosition,
         isStarter: false,
         previousPlayers: prevPlayers
       };
@@ -3201,7 +3301,8 @@ function baseReducer(state: GameState, action: ActionType): GameState {
         incomingName: benchPlayer.name || '---',
         incomingNumber: benchPlayer.number || '--',
         orderIndex: action.lineupIndex + 1,
-        position: 'PH'
+        previousPosition: lineupPlayer.position || undefined,
+        position: incomingPosition || undefined
       });
 
       const isBattingTeam = (action.team === 'away' && state.isTop) || (action.team === 'home' && !state.isTop);
@@ -3237,9 +3338,12 @@ function baseReducer(state: GameState, action: ActionType): GameState {
           ? [...lineupPlayer.previousPlayers, { ...lineupPlayer, previousPlayers: undefined, isStarter: false }]
           : [{ ...lineupPlayer, previousPlayers: undefined, isStarter: true }];
 
+        const isTeamDefending = action.team === 'home' ? state.isTop : !state.isTop;
+        const incomingPosition = isTeamDefending ? (lineupPlayer.position || '') : 'PH';
+
         newLineup[lineupIndex] = {
           ...benchPlayer,
-          position: 'PH',
+          position: incomingPosition,
           isStarter: false,
           previousPlayers: prevPlayers
         };
@@ -3254,7 +3358,8 @@ function baseReducer(state: GameState, action: ActionType): GameState {
           incomingName: benchPlayer.name || '---',
           incomingNumber: benchPlayer.number || '--',
           orderIndex: lineupIndex + 1,
-          position: 'PH'
+          previousPosition: lineupPlayer.position || undefined,
+          position: incomingPosition || undefined
         });
 
         const isBattingTeam = (action.team === 'away' && state.isTop) || (action.team === 'home' && !state.isTop);
@@ -3294,13 +3399,53 @@ function baseReducer(state: GameState, action: ActionType): GameState {
       const arr2 = list2 === 'lineup' ? newLineup : newBench;
       if (!arr1[index1] || !arr2[index2]) return state;
 
-      const pos1 = arr1[index1].position;
-      const pos2 = arr2[index2].position;
-      arr1[index1] = { ...arr1[index1], position: pos2 };
-      arr2[index2] = { ...arr2[index2], position: pos1 };
+      const p1 = arr1[index1];
+      const p2 = arr2[index2];
+      const pos1 = p1.position;
+      const pos2 = p2.position;
+      arr1[index1] = { ...p1, position: pos2 };
+      arr2[index2] = { ...p2, position: pos1 };
+
+      const posRecords: PlateAppearanceRecord[] = [];
+      if (hasGameActivity(state) && (pos1 || '').trim() !== (pos2 || '').trim()) {
+        const teamLabel = state[tKey].name || (action.team === 'home' ? '主隊' : '客隊');
+        if (list1 === 'lineup') {
+          posRecords.push(
+            createSubstitutionRecord(state, {
+              subType: 'position_change',
+              team: action.team === 'home' ? 'home' : 'away',
+              teamName: teamLabel,
+              outgoingName: p1.name || '---',
+              outgoingNumber: p1.number || '--',
+              incomingName: p1.name || '---',
+              incomingNumber: p1.number || '--',
+              orderIndex: index1 + 1,
+              previousPosition: (pos1 || '').trim() || undefined,
+              position: (pos2 || '').trim() || undefined
+            })
+          );
+        }
+        if (list2 === 'lineup') {
+          posRecords.push(
+            createSubstitutionRecord(state, {
+              subType: 'position_change',
+              team: action.team === 'home' ? 'home' : 'away',
+              teamName: teamLabel,
+              outgoingName: p2.name || '---',
+              outgoingNumber: p2.number || '--',
+              incomingName: p2.name || '---',
+              incomingNumber: p2.number || '--',
+              orderIndex: index2 + 1,
+              previousPosition: (pos2 || '').trim() || undefined,
+              position: (pos1 || '').trim() || undefined
+            })
+          );
+        }
+      }
 
       return {
         ...state,
+        playByPlay: posRecords.length > 0 ? [...(state.playByPlay || []), ...posRecords] : state.playByPlay,
         [tKey]: { ...state[tKey], lineup: newLineup, bench: newBench }
       };
     }

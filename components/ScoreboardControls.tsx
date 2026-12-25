@@ -542,11 +542,12 @@ const TeamEditor: React.FC<{ teamKey: 'home' | 'away', state: GameState, dispatc
         const p2 = newDraft[loc2.list][loc2.idx];
         
         if (loc1.list !== loc2.list) {
+          const isDefending = teamKey === 'home' ? state.isTop : !state.isTop;
           if (loc1.list === 'lineup') {
-            newDraft.lineup[loc1.idx] = { ...p2, position: 'PH' };
+            newDraft.lineup[loc1.idx] = { ...p2, position: isDefending ? (p1.position || '') : 'PH' };
             newDraft.bench[loc2.idx] = { ...p1, position: 'BN' };
           } else {
-            newDraft.lineup[loc2.idx] = { ...p1, position: 'PH' };
+            newDraft.lineup[loc2.idx] = { ...p1, position: isDefending ? (p2.position || '') : 'PH' };
             newDraft.bench[loc1.idx] = { ...p2, position: 'BN' };
           }
         } else {
@@ -690,12 +691,13 @@ const TeamEditor: React.FC<{ teamKey: 'home' | 'away', state: GameState, dispatc
   };
 
   const moveToLineup = (index: number) => {
+    const isDefending = teamKey === 'home' ? state.isTop : !state.isTop;
     setDraft(prev => {
       const player = prev.bench[index];
       return {
         ...prev,
         bench: prev.bench.filter((_, i) => i !== index),
-        lineup: [...prev.lineup, { ...player, position: 'PH' }]
+        lineup: [...prev.lineup, { ...player, position: isDefending ? (player.position || '') : 'PH' }]
       };
     });
   };

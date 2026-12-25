@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { GameState, Team, Player, SavedGameRecord, PlateAppearanceRecord } from '../types';
-import { getPitcherCount } from '../reducer';
+import { getPitcherCount, formatPositionZh } from '../reducer';
 import { formatRunnerMovement } from './RunnerResolutionModal';
 import { computeBatterDisplayStats } from '../utils/playerStats';
 
@@ -975,7 +975,13 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
 
         if (p.recordType === 'sub' && p.subDetail) {
           const sd = p.subDetail;
-          const subLabel = sd.subType === 'pitcher_change' ? '換投' : sd.subType === 'pinch_hit' ? '代打/替換' : '球員調度';
+          const subLabel = sd.subType === 'pitcher_change'
+            ? '換投'
+            : sd.subType === 'pinch_hit'
+              ? '代打/替換'
+              : sd.subType === 'position_change'
+                ? '更換守位'
+                : '球員調度';
           pbpAoa.push([
             '球員異動',
             `${p.inning}局`,
@@ -1950,8 +1956,8 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
                     </h3>
                     <p className="text-xs text-slate-400 mt-0.5">
                       {language === 'zh' 
-                        ? '詳細記載每打席當下出局數、幾壘有人、結束時球數 (B-S)、球員更換、暴投/捕逸事件與打擊結果' 
-                        : 'Detailed log of each PA: outs, runners on base, final count, substitutions, WP/PB incidents and result'}
+                        ? '詳細記載每打席當下出局數、幾壘有人、結束時球數 (B-S)、球員更換、守位異動、暴投/捕逸事件與打擊結果' 
+                        : 'Detailed log of each PA: outs, runners on base, final count, substitutions, position changes, WP/PB incidents and result'}
                     </p>
                   </div>
 
@@ -2145,12 +2151,23 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
                           </div>
                         ) : null;
 
-                        // Render distinct compact card for Player Substitution records
+                        // Render distinct compact card for Player Substitution / Position Change records
                         if (pa.recordType === 'sub' && pa.subDetail) {
                           const sd = pa.subDetail;
                           const subTeamColor = sd.team === 'away' ? state.awayTeam.color : state.homeTeam.color;
                           const isPitcherSub = sd.subType === 'pitcher_change';
-                          const subBadgeText = isPitcherSub ? '換投' : sd.subType === 'pinch_hit' ? '代打/替換' : '球員調度';
+                          const isPosChange = sd.subType === 'position_change';
+                          const isPinchHit = sd.subType === 'pinch_hit';
+                          const subBadgeText = isPitcherSub
+                            ? '更換投手'
+                            : isPosChange
+                              ? '更換守位'
+                              : isPinchHit
+                                ? '更換選手'
+                                : '球員調度';
+
+                          const prevPosLabel = sd.previousPosition ? formatPositionZh(sd.previousPosition) : '';
+                          const nextPosLabel = sd.position ? formatPositionZh(sd.position) : '';
 
                           return (
                             <React.Fragment key={`${pa.id || 'sub'}-${idx}`}>
@@ -2158,7 +2175,11 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
                               <div className="rounded-2xl p-3 sm:px-4 sm:py-3 border shadow-sm transition-all bg-slate-900/55 border-slate-800/90 hover:border-slate-700">
                                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                                   <div className="flex flex-wrap items-center gap-2">
-                                    <span className="px-2 py-0.5 rounded-lg font-bold text-[11px] flex items-center gap-1 border bg-slate-800/90 text-slate-300 border-slate-700">
+                                    <span className={`px-2 py-0.5 rounded-lg font-bold text-[11px] flex items-center gap-1 border ${
+                                      isPosChange
+                                        ? 'bg-sky-950/70 text-sky-300 border-sky-800/70'
+                                        : 'bg-slate-800/90 text-slate-300 border-slate-700'
+                                    }`}>
                                       <ArrowRightLeft size={11} />
                                       <span>{subBadgeText}</span>
                                     </span>
@@ -2196,7 +2217,7 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
                                         dispatch({ type: 'DELETE_PLAY_BY_PLAY_RECORD', id: pa.id });
                                       }}
                                       className="text-slate-500 hover:text-rose-400 transition-colors p-1 rounded hover:bg-slate-800 cursor-pointer"
-                                      title="刪除此球員更換紀錄"
+                                      title="刪除此異動紀錄"
                                     >
                                       <X size={13} />
                                     </button>
@@ -2206,22 +2227,58 @@ export const GameRecordModal: React.FC<GameRecordModalProps> = ({
                                 <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs sm:text-sm">
                                   {sd.orderIndex && (
                                     <span className="bg-slate-800/80 text-slate-300 text-[11px] font-bold px-2 py-0.5 rounded font-mono border border-slate-700/80">
-                                      第 {sd.orderIndex} 棒 {sd.position ? `(${sd.position})` : ''}
+                                      第 {sd.orderIndex} 棒
                                     </span>
                                   )}
-                                  {sd.outgoingName ? (
+                                  {isPosChange ? (
                                     <>
-                                      <span className="px-2 py-0.5 rounded-lg bg-slate-900/90 border border-slate-800 text-slate-400 font-bold">
+                                      <span className="text-slate-400 font-bold text-xs">更換守位：</span>
+                                      <span className="px-2 py-0.5 rounded-lg bg-slate-900/90 border border-slate-800 text-slate-300 font-bold">
+                                        <span className="text-slate-400">{prevPosLabel || '未指定'}</span>
+                                        <span className="text-slate-500 mx-0.5">-</span>
                                         <span className="font-mono text-slate-500 mr-1">#{sd.outgoingNumber || '--'}</span>
                                         {sd.outgoingName}
                                       </span>
-                                      <span className="text-slate-500 font-black">➔</span>
+                                      <span className="text-slate-500 font-black">=&gt;</span>
+                                      <span className="px-2.5 py-0.5 rounded-lg border font-bold bg-slate-800/90 border-slate-700 text-slate-100">
+                                        <span className="text-sky-300">{nextPosLabel || '未指定'}</span>
+                                        <span className="text-slate-500 mx-0.5">-</span>
+                                        <span className="font-mono text-slate-400 mr-1">#{sd.incomingNumber || '--'}</span>
+                                        {sd.incomingName}
+                                      </span>
                                     </>
-                                  ) : null}
-                                  <span className="px-2.5 py-0.5 rounded-lg border font-bold bg-slate-800/90 border-slate-700 text-slate-100">
-                                    <span className="font-mono text-slate-400 mr-1">#{sd.incomingNumber || '--'}</span>
-                                    {sd.incomingName}
-                                  </span>
+                                  ) : (
+                                    <>
+                                      <span className="text-slate-400 font-bold text-xs">
+                                        {isPitcherSub ? '更換投手：' : '更換選手：'}
+                                      </span>
+                                      {sd.outgoingName ? (
+                                        <>
+                                          <span className="px-2 py-0.5 rounded-lg bg-slate-900/90 border border-slate-800 text-slate-400 font-bold">
+                                            {!isPitcherSub && prevPosLabel ? (
+                                              <>
+                                                <span className="text-slate-500">{prevPosLabel}</span>
+                                                <span className="text-slate-600 mx-0.5">-</span>
+                                              </>
+                                            ) : null}
+                                            <span className="font-mono text-slate-500 mr-1">#{sd.outgoingNumber || '--'}</span>
+                                            {sd.outgoingName}
+                                          </span>
+                                          <span className="text-slate-500 font-black">=&gt;</span>
+                                        </>
+                                      ) : null}
+                                      <span className="px-2.5 py-0.5 rounded-lg border font-bold bg-slate-800/90 border-slate-700 text-slate-100">
+                                        {!isPitcherSub && nextPosLabel ? (
+                                          <>
+                                            <span className="text-slate-300">{nextPosLabel}</span>
+                                            <span className="text-slate-500 mx-0.5">-</span>
+                                          </>
+                                        ) : null}
+                                        <span className="font-mono text-slate-400 mr-1">#{sd.incomingNumber || '--'}</span>
+                                        {sd.incomingName}
+                                      </span>
+                                    </>
+                                  )}
                                 </div>
                               </div>
                             </React.Fragment>

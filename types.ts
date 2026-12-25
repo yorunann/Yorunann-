@@ -133,7 +133,7 @@ export interface AnimationData {
 }
 
 export interface SubstitutionDetail {
-  subType: 'pinch_hit' | 'pitcher_change' | 'lineup_sub';
+  subType: 'pinch_hit' | 'pitcher_change' | 'lineup_sub' | 'position_change';
   team: 'away' | 'home';
   teamName: string;
   outgoingName: string;
@@ -142,6 +142,7 @@ export interface SubstitutionDetail {
   incomingNumber: string;
   orderIndex?: number;
   position?: string;
+  previousPosition?: string;
 }
 
 export type RunnerDestination = 1 | 2 | 3 | 4 | 'out';
