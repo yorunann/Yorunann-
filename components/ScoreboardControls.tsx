@@ -305,8 +305,14 @@ const InningsAndRHEEditor: React.FC<{ state: GameState, dispatch: React.Dispatch
   const handleScoreChange = (teamKey: 'away' | 'home', idx: number, val: string) => {
     const team = state[teamKey + 'Team' as 'awayTeam' | 'homeTeam'];
     const newScores = [...team.inningScores];
-    newScores[idx] = val === '' ? null : (parseInt(val) || 0);
-    dispatch({ type: 'UPDATE_TEAM', team: teamKey, data: { inningScores: newScores } });
+    if (val === '') {
+      newScores[idx] = null;
+    } else {
+      const parsed = parseInt(val, 10);
+      newScores[idx] = Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
+    }
+    const totalScore = newScores.reduce<number>((sum, s) => sum + (s || 0), 0);
+    dispatch({ type: 'UPDATE_TEAM', team: teamKey, data: { inningScores: newScores, score: totalScore } });
   };
 
   const handleAddInning = () => {
@@ -320,13 +326,16 @@ const InningsAndRHEEditor: React.FC<{ state: GameState, dispatch: React.Dispatch
       const homeScores = [...state.homeTeam.inningScores];
       awayScores.splice(idx, 1);
       homeScores.splice(idx, 1);
-      dispatch({ type: 'UPDATE_TEAM', team: 'away', data: { inningScores: awayScores } });
-      dispatch({ type: 'UPDATE_TEAM', team: 'home', data: { inningScores: homeScores } });
+      const awayTotal = awayScores.reduce<number>((sum, s) => sum + (s || 0), 0);
+      const homeTotal = homeScores.reduce<number>((sum, s) => sum + (s || 0), 0);
+      dispatch({ type: 'UPDATE_TEAM', team: 'away', data: { inningScores: awayScores, score: awayTotal } });
+      dispatch({ type: 'UPDATE_TEAM', team: 'home', data: { inningScores: homeScores, score: homeTotal } });
     }
   };
 
   const handleStatChange = (teamKey: 'away' | 'home', field: 'hits' | 'errors', val: number) => {
-    dispatch({ type: 'UPDATE_TEAM', team: teamKey, data: { [field]: val } });
+    const safeVal = Number.isFinite(val) ? Math.max(0, Math.floor(val)) : 0;
+    dispatch({ type: 'UPDATE_TEAM', team: teamKey, data: { [field]: safeVal } });
   };
 
   return (
@@ -362,15 +371,15 @@ const InningsAndRHEEditor: React.FC<{ state: GameState, dispatch: React.Dispatch
               <div className="flex items-center justify-between gap-4 h-8">
                  <span className="font-bold text-xs" style={{ color: state.awayTeam.color }}>{state.awayTeam.name}</span>
                  <div className="flex gap-2">
-                    <div className="flex items-center gap-1"><span className="text-xs font-bold text-slate-500">H</span><input type="number" className="w-10 border rounded px-1 text-xs text-slate-900 font-bold bg-white" value={state.awayTeam.hits} onChange={(e) => handleStatChange('away', 'hits', parseInt(e.target.value) || 0)} /></div>
-                    <div className="flex items-center gap-1"><span className="text-xs font-bold text-slate-500">E</span><input type="number" className="w-10 border rounded px-1 text-xs text-slate-900 font-bold bg-white" value={state.awayTeam.errors} onChange={(e) => handleStatChange('away', 'errors', parseInt(e.target.value) || 0)} /></div>
+                    <div className="flex items-center gap-1"><span className="text-xs font-bold text-slate-500">H</span><input type="number" min={0} className="w-10 border rounded px-1 text-xs text-slate-900 font-bold bg-white" value={state.awayTeam.hits} onChange={(e) => handleStatChange('away', 'hits', parseInt(e.target.value, 10) || 0)} /></div>
+                    <div className="flex items-center gap-1"><span className="text-xs font-bold text-slate-500">E</span><input type="number" min={0} className="w-10 border rounded px-1 text-xs text-slate-900 font-bold bg-white" value={state.awayTeam.errors} onChange={(e) => handleStatChange('away', 'errors', parseInt(e.target.value, 10) || 0)} /></div>
                  </div>
               </div>
               <div className="flex items-center justify-between gap-4 h-8">
                  <span className="font-bold text-xs" style={{ color: state.homeTeam.color }}>{state.homeTeam.name}</span>
                  <div className="flex gap-2">
-                    <div className="flex items-center gap-1"><span className="text-xs font-bold text-slate-500">H</span><input type="number" className="w-10 border rounded px-1 text-xs text-slate-900 font-bold bg-white" value={state.homeTeam.hits} onChange={(e) => handleStatChange('home', 'hits', parseInt(e.target.value) || 0)} /></div>
-                    <div className="flex items-center gap-1"><span className="text-xs font-bold text-slate-500">E</span><input type="number" className="w-10 border rounded px-1 text-xs text-slate-900 font-bold bg-white" value={state.homeTeam.errors} onChange={(e) => handleStatChange('home', 'errors', parseInt(e.target.value) || 0)} /></div>
+                    <div className="flex items-center gap-1"><span className="text-xs font-bold text-slate-500">H</span><input type="number" min={0} className="w-10 border rounded px-1 text-xs text-slate-900 font-bold bg-white" value={state.homeTeam.hits} onChange={(e) => handleStatChange('home', 'hits', parseInt(e.target.value, 10) || 0)} /></div>
+                    <div className="flex items-center gap-1"><span className="text-xs font-bold text-slate-500">E</span><input type="number" min={0} className="w-10 border rounded px-1 text-xs text-slate-900 font-bold bg-white" value={state.homeTeam.errors} onChange={(e) => handleStatChange('home', 'errors', parseInt(e.target.value, 10) || 0)} /></div>
                  </div>
               </div>
             </div>
@@ -383,11 +392,15 @@ const InningsAndRHEEditor: React.FC<{ state: GameState, dispatch: React.Dispatch
                   <button onClick={() => handleDeleteInning(idx)} className="text-red-400 hover:text-red-600 p-0.5"><Trash2 size={10} /></button>
                 </div>
                 <input 
+                  type="number"
+                  min={0}
                   className="w-10 h-8 border rounded px-1 text-center text-sm font-bold text-slate-900 bg-white" 
                   value={state.awayTeam.inningScores[idx] === null || state.awayTeam.inningScores[idx] === undefined ? '' : state.awayTeam.inningScores[idx]}
                   onChange={(e) => handleScoreChange('away', idx, e.target.value)}
                 />
                 <input 
+                  type="number"
+                  min={0}
                   className="w-10 h-8 border rounded px-1 text-center text-sm font-bold text-slate-900 bg-white" 
                   value={state.homeTeam.inningScores[idx] === null || state.homeTeam.inningScores[idx] === undefined ? '' : state.homeTeam.inningScores[idx]}
                   onChange={(e) => handleScoreChange('home', idx, e.target.value)}
@@ -571,14 +584,18 @@ const TeamEditor: React.FC<{ teamKey: 'home' | 'away', state: GameState, dispatc
 
   const [isSavedRecently, setIsSavedRecently] = useState(false);
 
-  // Sync score and currentBatterIndex from global to draft so game progress doesn't get overwritten
+  // Sync live game stats and currentBatterIndex from global to draft so game progress doesn't get overwritten
   React.useEffect(() => {
     setDraft(prev => ({
       ...prev,
       score: globalTeam.score,
+      hits: globalTeam.hits,
+      errors: globalTeam.errors,
+      inningScores: globalTeam.inningScores,
+      pitcherHistory: globalTeam.pitcherHistory,
       currentBatterIndex: globalTeam.currentBatterIndex
     }));
-  }, [globalTeam.score, globalTeam.currentBatterIndex]);
+  }, [globalTeam.score, globalTeam.hits, globalTeam.errors, globalTeam.inningScores, globalTeam.pitcherHistory, globalTeam.currentBatterIndex]);
 
   // When global team reset occurs or team config changes externally, sync draft
   React.useEffect(() => {
@@ -703,18 +720,42 @@ const TeamEditor: React.FC<{ teamKey: 'home' | 'away', state: GameState, dispatc
   };
 
   const setAsPitcher = (player: Player) => {
-    setDraft(prev => ({
-      ...prev,
-      pitcher: { 
-        ...prev.pitcher, 
-        name: player.name, 
-        number: player.number 
-      }
-    }));
+    setDraft(prev => {
+      const isSame = prev.pitcher && (
+        prev.pitcher.id === player.id ||
+        (prev.pitcher.name === player.name && (prev.pitcher.number || '') === (player.number || ''))
+      );
+      if (isSame) return prev;
+      return {
+        ...prev,
+        pitcher: {
+          ...player,
+          position: 'P',
+          stat: '0',
+          pitchCount: 0,
+          strikeouts: 0,
+          inningsPitched: '0.0',
+          hitsAllowed: 0,
+          runsAllowed: 0,
+          earnedRuns: 0,
+          walks: 0,
+          battersFaced: undefined
+        }
+      };
+    });
   };
 
   const handleSubmit = () => {
-    dispatch({ type: 'APPLY_TEAM_CONFIG', team: teamKey, config: draft });
+    const {
+      score: _s,
+      hits: _h,
+      errors: _e,
+      inningScores: _i,
+      pitcherHistory: _ph,
+      currentBatterIndex: _cb,
+      ...rosterConfig
+    } = draft;
+    dispatch({ type: 'APPLY_TEAM_CONFIG', team: teamKey, config: rosterConfig });
     setIsSavedRecently(true);
     setTimeout(() => setIsSavedRecently(false), 2000);
   };

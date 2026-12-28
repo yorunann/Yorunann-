@@ -136,6 +136,7 @@ export interface SubstitutionDetail {
   subType: 'pinch_hit' | 'pitcher_change' | 'lineup_sub' | 'position_change';
   team: 'away' | 'home';
   teamName: string;
+  playerId?: string;
   outgoingName: string;
   outgoingNumber: string;
   incomingName: string;

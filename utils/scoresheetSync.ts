@@ -96,7 +96,7 @@ export const extractScoresheetGameId = (input: string): string | null => {
 const inningScoresFor = (game: ScoresheetGame, prefix: 'top' | 'bottom', current: (number | null)[]): (number | null)[] => {
   const values = INNING_KEYS.map((key) => {
     const value = game[`${prefix}_${key}`];
-    return typeof value === 'number' ? value : null;
+    return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, value) : null;
   });
   const lastPlayed = values.reduce<number>((last, value, idx) => (value === null ? last : idx + 1), 0);
   const length = Math.max(current.length, lastPlayed);
@@ -176,8 +176,8 @@ const applyTeam = (
     ...team,
     name,
     fullName: name,
-    score: toNumber(isAway ? game.first_run : game.last_run, 0),
-    hits: teamHits(game, members, side),
+    score: Math.max(0, toNumber(isAway ? game.first_run : game.last_run, 0)),
+    hits: Math.max(0, teamHits(game, members, side)),
     inningScores: inningScoresFor(game, isAway ? 'top' : 'bottom', team.inningScores),
     lineup,
     bench: members ? [] : team.bench,

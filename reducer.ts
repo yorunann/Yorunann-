@@ -189,6 +189,104 @@ const hasGameActivity = (state: GameState): boolean => {
   );
 };
 
+const getOriginalDefensivePosition = (player: Player): string | undefined => {
+  const prevs = player.previousPlayers;
+  if (!prevs || prevs.length === 0) return undefined;
+  for (let i = prevs.length - 1; i >= 0; i--) {
+    const pos = (prevs[i]?.position || '').trim();
+    const upper = pos.toUpperCase();
+    if (pos && upper !== 'PH' && upper !== 'PR' && upper !== 'BN') {
+      return pos;
+    }
+  }
+  return undefined;
+};
+
+const restorePinchHittersToOriginalPositions = (team: Team): Team => {
+  let changed = false;
+  const nextLineup = team.lineup.map(player => {
+    const curPos = (player.position || '').trim().toUpperCase();
+    if (curPos !== 'PH' && curPos !== 'PR') return player;
+    const origPos = getOriginalDefensivePosition(player);
+    if (!origPos) return player;
+    changed = true;
+    return { ...player, position: origPos };
+  });
+  return changed ? { ...team, lineup: nextLineup } : team;
+};
+
+const getPositionChangeKey = (detail: SubstitutionDetail): string => {
+  const identity = detail.playerId || `${detail.orderIndex || ''}:${detail.incomingName || detail.outgoingName}`;
+  return `${detail.team}:${identity}`;
+};
+
+const appendSubstitutionRecords = (
+  existingPbp: PlateAppearanceRecord[] | undefined,
+  newRecords: PlateAppearanceRecord[],
+  inning: number,
+  isTop: boolean
+): PlateAppearanceRecord[] => {
+  const base = existingPbp ? [...existingPbp] : [];
+  if (newRecords.length === 0) return base;
+
+  // Find the start of the current post-PA window within the same half-inning
+  let windowStart = base.length;
+  while (windowStart > 0) {
+    const rec = base[windowStart - 1];
+    if (rec.recordType !== 'sub' || rec.inning !== inning || rec.isTop !== isTop) {
+      break;
+    }
+    windowStart--;
+  }
+
+  const head = base.slice(0, windowStart);
+  const tail = base.slice(windowStart);
+
+  for (const newRec of newRecords) {
+    const sd = newRec.subDetail;
+    if (!sd || sd.subType !== 'position_change') {
+      tail.push(newRec);
+      continue;
+    }
+
+    const key = getPositionChangeKey(sd);
+    const existingIdx = tail.findIndex(
+      rec => rec.recordType === 'sub' && rec.subDetail?.subType === 'position_change' && getPositionChangeKey(rec.subDetail) === key
+    );
+
+    if (existingIdx >= 0) {
+      const existing = tail[existingIdx];
+      const existingDetail = existing.subDetail!;
+      const origPos = (existingDetail.previousPosition || '').trim();
+      const latestPos = (sd.position || '').trim();
+
+      if (origPos === latestPos) {
+        // Net position change returned to starting position before next PA ended
+        tail.splice(existingIdx, 1);
+      } else {
+        const pName = sd.incomingName || existingDetail.incomingName || existingDetail.outgoingName || '球員';
+        tail[existingIdx] = {
+          ...existing,
+          subDetail: {
+            ...existingDetail,
+            playerId: sd.playerId || existingDetail.playerId,
+            orderIndex: sd.orderIndex ?? existingDetail.orderIndex,
+            incomingName: sd.incomingName || existingDetail.incomingName,
+            incomingNumber: sd.incomingNumber || existingDetail.incomingNumber,
+            previousPosition: origPos || undefined,
+            position: latestPos || undefined
+          },
+          result: `更換守位：${formatPositionZh(origPos)}-${pName}=>${formatPositionZh(latestPos)}-${pName}`
+        };
+      }
+    } else if ((sd.previousPosition || '').trim() !== (sd.position || '').trim()) {
+      tail.push(newRec);
+    }
+  }
+
+  return [...head, ...tail];
+};
+
 const incrementPitchStat = (stat?: string): string => {
   if (!stat) return '1';
   const match = stat.match(/P:\s*(\d+)/i);
@@ -213,16 +311,47 @@ const decrementPitchStat = (stat?: string): string => {
   return '0';
 };
 
+const clampNonNegativeInt = (val: unknown, fallback = 0): number => {
+  const n = typeof val === 'number' ? val : Number(val);
+  return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : fallback;
+};
+
+const sanitizeInningScores = (scores: (number | null)[]): (number | null)[] =>
+  scores.map(val => (val === null || val === undefined ? null : clampNonNegativeInt(val, 0)));
+
+const sanitizeTeamRHE = (team: Team): Team => ({
+  ...team,
+  score: clampNonNegativeInt(team.score, 0),
+  hits: clampNonNegativeInt(team.hits, 0),
+  errors: clampNonNegativeInt(team.errors, 0),
+  inningScores: Array.isArray(team.inningScores) ? sanitizeInningScores(team.inningScores) : Array(9).fill(null),
+});
+
 const updateInningScore = (team: Team, inning: number, amount: number): (number | null)[] => {
-  const newScores = [...team.inningScores];
+  const newScores = sanitizeInningScores([...team.inningScores]);
   const index = inning - 1;
   if (index >= 0) {
     // Ensure the array is long enough
     while (newScores.length <= index) {
       newScores.push(null);
     }
-    const currentScore = newScores[index] || 0;
-    newScores[index] = currentScore + amount;
+    if (amount >= 0) {
+      const currentScore = newScores[index] || 0;
+      newScores[index] = currentScore + amount;
+    } else {
+      // Deduct from the current inning down to 0 first, then spill backward into earlier innings
+      let remaining = Math.abs(amount);
+      for (let i = index; i >= 0 && remaining > 0; i--) {
+        const cur = newScores[i] || 0;
+        if (cur > 0) {
+          const deducted = Math.min(cur, remaining);
+          newScores[i] = cur - deducted;
+          remaining -= deducted;
+        } else if (i === index && newScores[i] === null) {
+          newScores[i] = 0;
+        }
+      }
+    }
   }
   return newScores;
 };
@@ -618,7 +747,47 @@ export const isPitcherPosition = (pos?: string): boolean => {
   return ['P', '1', '投手', '投', 'SP', 'RP', 'CP'].includes(p);
 };
 
-export function syncPitcherFromLineup(team: Team): Team {
+export const countTeamCompletedAtBats = (team: Team): number =>
+  (team.lineup || []).reduce((acc, pl) => {
+    const prevCount = (pl.previousPlayers || []).reduce((pAcc, prev) => pAcc + (prev.atBats?.length || 0), 0);
+    return acc + prevCount + (pl.atBats?.length || 0);
+  }, 0);
+
+const createFreshPitcher = (player: Player): Player => ({
+  ...player,
+  position: player.position && isPitcherPosition(player.position) ? player.position : 'P',
+  stat: '0',
+  pitchCount: 0,
+  strikeouts: 0,
+  inningsPitched: '0.0',
+  hitsAllowed: 0,
+  runsAllowed: 0,
+  earnedRuns: 0,
+  walks: 0,
+  battersFaced: undefined
+});
+
+const computeOutgoingPitcherBf = (
+  teamObj: Team,
+  opponentTeam: Team | undefined,
+  isPitchingNow: boolean,
+  isMidAtBat: boolean
+): number => {
+  if (typeof teamObj.pitcher.battersFaced === 'number' && teamObj.pitcher.battersFaced > 0) {
+    return teamObj.pitcher.battersFaced;
+  }
+  if (!opponentTeam) return 0;
+  const totalOpponentAtBats = countTeamCompletedAtBats(opponentTeam);
+  const prevBf = (teamObj.pitcherHistory || []).reduce((acc, p) => acc + (p.battersFaced || 0), 0);
+  return Math.max(0, totalOpponentAtBats - prevBf + (isPitchingNow && isMidAtBat ? 1 : 0));
+};
+
+export function syncPitcherFromLineup(
+  team: Team,
+  opponentTeam?: Team,
+  isPitchingNow: boolean = false,
+  isMidAtBat: boolean = false
+): Team {
   const pitcherInLineup = team.lineup.find(p => isPitcherPosition(p.position));
   if (!pitcherInLineup) return team;
 
@@ -648,18 +817,19 @@ export function syncPitcherFromLineup(team: Team): Team {
 
   // Pitcher changed or was not set to this lineup player
   const cur = team.pitcher;
-  const newHistory = (cur && cur.name && cur.name !== pitcherInLineup.name)
-    ? [...(team.pitcherHistory || []), { ...cur, isStarter: !(team.pitcherHistory && team.pitcherHistory.length > 0) }]
+  const hasPreviousNamedPitcher = Boolean(cur && cur.name);
+  const outgoingPitcherBf = hasPreviousNamedPitcher
+    ? computeOutgoingPitcherBf(team, opponentTeam, isPitchingNow, isMidAtBat)
+    : 0;
+  const newHistory = hasPreviousNamedPitcher
+    ? [...(team.pitcherHistory || []), {
+        ...cur,
+        isStarter: !(team.pitcherHistory && team.pitcherHistory.length > 0),
+        battersFaced: outgoingPitcherBf
+      }]
     : (team.pitcherHistory || []);
 
-  const count = getPitcherCount(pitcherInLineup);
-  const newPitcher: Player = {
-    ...pitcherInLineup,
-    position: pitcherInLineup.position || 'P',
-    pitchCount: count,
-    stat: pitcherInLineup.stat || String(count),
-    strikeouts: cur ? cur.strikeouts || 0 : 0
-  };
+  const newPitcher: Player = createFreshPitcher(pitcherInLineup);
 
   return {
     ...team,
@@ -761,16 +931,45 @@ export function reducer(state: GameState, action: ActionType): GameState {
   }
 
   // Auto-sync pitcher if lineup has a player designated as pitcher
+  const isMidAtBatForSync = nextState.balls > 0 || nextState.strikes > 0;
   if (nextState.awayTeam && nextState.awayTeam.lineup) {
-    const syncedAway = syncPitcherFromLineup(nextState.awayTeam);
+    const syncedAway = syncPitcherFromLineup(nextState.awayTeam, nextState.homeTeam, !nextState.isTop, isMidAtBatForSync);
     if (syncedAway !== nextState.awayTeam) {
-      nextState = { ...nextState, awayTeam: syncedAway };
+      const didSwitch = syncedAway.pitcher.id !== nextState.awayTeam.pitcher.id;
+      nextState = {
+        ...nextState,
+        ...(didSwitch && !nextState.isTop ? { pitcherVirtualOuts: nextState.outs } : {}),
+        awayTeam: syncedAway
+      };
     }
   }
   if (nextState.homeTeam && nextState.homeTeam.lineup) {
-    const syncedHome = syncPitcherFromLineup(nextState.homeTeam);
+    const syncedHome = syncPitcherFromLineup(nextState.homeTeam, nextState.awayTeam, nextState.isTop, isMidAtBatForSync);
     if (syncedHome !== nextState.homeTeam) {
-      nextState = { ...nextState, homeTeam: syncedHome };
+      const didSwitch = syncedHome.pitcher.id !== nextState.homeTeam.pitcher.id;
+      nextState = {
+        ...nextState,
+        ...(didSwitch && nextState.isTop ? { pitcherVirtualOuts: nextState.outs } : {}),
+        homeTeam: syncedHome
+      };
+    }
+  }
+
+  // Auto-restore PH/PR players back to the original defensive position when switching from offense to defense (no position_change log)
+  if (
+    nextState.isTop !== state.isTop &&
+    action.type !== 'PREVIOUS_HALF_INNING' &&
+    action.type !== 'SWAP_TEAMS' &&
+    action.type !== 'REPLACE_STATE' &&
+    action.type !== 'FULL_RESET'
+  ) {
+    const prevBattingTeamKey = state.isTop ? 'awayTeam' : 'homeTeam';
+    const restoredTeam = restorePinchHittersToOriginalPositions(nextState[prevBattingTeamKey]);
+    if (restoredTeam !== nextState[prevBattingTeamKey]) {
+      nextState = {
+        ...nextState,
+        [prevBattingTeamKey]: restoredTeam
+      };
     }
   }
 
@@ -1102,8 +1301,8 @@ function baseReducer(state: GameState, action: ActionType): GameState {
     case 'RESET_SCORE':
       return {
         ...state,
-        awayTeam: { ...state.awayTeam, score: 0 },
-        homeTeam: { ...state.homeTeam, score: 0 }
+        awayTeam: { ...state.awayTeam, score: 0, hits: 0, errors: 0, inningScores: Array(9).fill(null) },
+        homeTeam: { ...state.homeTeam, score: 0, hits: 0, errors: 0, inningScores: Array(9).fill(null) }
       };
 
     case 'RESET_GAME': {
@@ -1121,6 +1320,8 @@ function baseReducer(state: GameState, action: ActionType): GameState {
         hitsAllowed: 0,
         runsAllowed: 0,
         inningsPitched: '0.0',
+        previousPlayers: undefined,
+        isStarter: true,
         stat: p.position === 'P' || (p.stat && p.stat.startsWith('P:')) ? '0' : p.stat
       });
 
@@ -1165,6 +1366,10 @@ function baseReducer(state: GameState, action: ActionType): GameState {
           spinRate: ''
         },
         pitcher: state.pitcher ? resetPitcher(state.pitcher) : state.pitcher,
+        meta: {
+          ...state.meta,
+          settingsVersion: (state.meta.settingsVersion || 0) + 1
+        },
         awayTeam: {
           ...state.awayTeam,
           score: 0,
@@ -1254,7 +1459,6 @@ function baseReducer(state: GameState, action: ActionType): GameState {
         ...state,
         homeTeam: state.awayTeam,
         awayTeam: state.homeTeam,
-        isTop: !state.isTop,
         meta: { ...state.meta, settingsVersion: (state.meta.settingsVersion || 0) + 1 }
       };
 
@@ -2781,13 +2985,9 @@ function baseReducer(state: GameState, action: ActionType): GameState {
       if (!incomingPitcher) return state;
 
       const opponentTeamKey = action.team === 'home' ? 'awayTeam' : 'homeTeam';
-      const opponentLineup = state[opponentTeamKey].lineup;
-      const totalOpponentAtBats = opponentLineup.reduce((acc, pl) => acc + (pl.atBats?.length || 0), 0);
       const isPitchingNow = action.team === 'home' ? state.isTop : !state.isTop;
-      const prevBf = (teamObj.pitcherHistory || []).reduce((acc, p) => acc + (p.battersFaced || 0), 0);
-      const outgoingPitcherBf = (typeof teamObj.pitcher.battersFaced === 'number' && teamObj.pitcher.battersFaced > 0)
-        ? teamObj.pitcher.battersFaced
-        : Math.max(0, totalOpponentAtBats - prevBf + (isPitchingNow ? 1 : 0));
+      const isMidAtBat = state.balls > 0 || state.strikes > 0;
+      const outgoingPitcherBf = computeOutgoingPitcherBf(teamObj, state[opponentTeamKey], isPitchingNow, isMidAtBat);
 
       const outgoingPitcher: Player = {
         ...teamObj.pitcher,
@@ -2797,19 +2997,7 @@ function baseReducer(state: GameState, action: ActionType): GameState {
 
       const newHistory = [...(teamObj.pitcherHistory || []), outgoingPitcher];
 
-      const newPitcher: Player = {
-        ...incomingPitcher,
-        position: 'P',
-        stat: '0',
-        pitchCount: 0,
-        inningsPitched: '0.0',
-        strikeouts: 0,
-        hitsAllowed: 0,
-        runsAllowed: 0,
-        earnedRuns: 0,
-        walks: 0,
-        battersFaced: undefined
-      };
+      const newPitcher: Player = createFreshPitcher(incomingPitcher);
 
       let newLineup = [...teamObj.lineup];
       if (typeof action.lineupIndex === 'number' && action.lineupIndex >= 0 && newLineup[action.lineupIndex]) {
@@ -2873,19 +3061,36 @@ function baseReducer(state: GameState, action: ActionType): GameState {
       const teamKey = action.team === 'home' ? 'homeTeam' : 'awayTeam';
       const newSettingsVer = (state.meta.settingsVersion || 0) + 1;
       if ('data' in action && (action as any).data) {
+        const merged = { ...state[teamKey], ...(action as any).data };
         return { 
           ...state, 
-          [teamKey]: { ...state[teamKey], ...(action as any).data },
+          [teamKey]: sanitizeTeamRHE(merged),
           meta: { ...state.meta, settingsVersion: newSettingsVer }
         };
       }
       if (action.field) {
         if (action.field === 'pitcher' && action.value) {
           const cur = state[teamKey].pitcher;
-          const isPitcherChanged = cur && cur.name && cur.name !== action.value.name;
+          const opponentTeamKey = action.team === 'home' ? 'awayTeam' : 'homeTeam';
+          const isPitchingNow = action.team === 'home' ? state.isTop : !state.isTop;
+          const isMidAtBat = state.balls > 0 || state.strikes > 0;
+          const isPitcherChanged = Boolean(
+            cur && cur.name && (
+              (cur.id && action.value.id && cur.id !== action.value.id) ||
+              (cur.name !== action.value.name)
+            )
+          );
+          const outgoingPitcherBf = isPitcherChanged
+            ? computeOutgoingPitcherBf(state[teamKey], state[opponentTeamKey], isPitchingNow, isMidAtBat)
+            : 0;
           const newHistory = isPitcherChanged
-            ? [...(state[teamKey].pitcherHistory || []), { ...cur, isStarter: !(state[teamKey].pitcherHistory && state[teamKey].pitcherHistory.length > 0) }]
+            ? [...(state[teamKey].pitcherHistory || []), {
+                ...cur,
+                isStarter: !(state[teamKey].pitcherHistory && state[teamKey].pitcherHistory.length > 0),
+                battersFaced: outgoingPitcherBf
+              }]
             : (state[teamKey].pitcherHistory || []);
+          const nextPitcher = isPitcherChanged ? createFreshPitcher(action.value) : action.value;
           const nextPlayByPlay = isPitcherChanged && hasGameActivity(state)
             ? [
                 ...(state.playByPlay || []),
@@ -2901,14 +3106,13 @@ function baseReducer(state: GameState, action: ActionType): GameState {
                 })
               ]
             : state.playByPlay;
-          const isPitchingNow = action.team === 'home' ? state.isTop : !state.isTop;
           return {
             ...state,
             ...(isPitcherChanged && isPitchingNow ? { pitcherVirtualOuts: state.outs } : {}),
             playByPlay: nextPlayByPlay,
             [teamKey]: {
               ...state[teamKey],
-              pitcher: action.value,
+              pitcher: nextPitcher,
               pitcherHistory: newHistory
             },
             meta: { ...state.meta, settingsVersion: newSettingsVer }
@@ -2916,7 +3120,7 @@ function baseReducer(state: GameState, action: ActionType): GameState {
         }
         return { 
           ...state, 
-          [teamKey]: { ...state[teamKey], [action.field]: action.value },
+          [teamKey]: sanitizeTeamRHE({ ...state[teamKey], [action.field]: action.value }),
           meta: { ...state.meta, settingsVersion: newSettingsVer }
         };
       }
@@ -2968,21 +3172,32 @@ function baseReducer(state: GameState, action: ActionType): GameState {
           const prevBenchIds = new Set(prevTeam.bench.map(bp => bp.id));
           const newLineupIds = new Set(newConfig.lineup.map(lp => lp.id));
           const prevLineupById = new Map(prevTeam.lineup.map(lp => [lp.id, lp]));
+          const nextLineupCopy = [...newConfig.lineup];
+          let didAttachPrevious = false;
           newConfig.lineup.forEach((newPlayer, idx) => {
             const oldPlayer = prevTeam.lineup[idx];
             if (oldPlayer && oldPlayer.id !== newPlayer.id && prevBenchIds.has(newPlayer.id) && !newLineupIds.has(oldPlayer.id)) {
+              const incomingPos = newPlayer.position || ((action.team === 'home' ? state.isTop : !state.isTop) ? (oldPlayer.position || undefined) : 'PH');
+              if (!newPlayer.previousPlayers || newPlayer.previousPlayers.length === 0) {
+                const prevPlayers = oldPlayer.previousPlayers && oldPlayer.previousPlayers.length > 0
+                  ? [...oldPlayer.previousPlayers, { ...oldPlayer, previousPlayers: undefined, isStarter: false }]
+                  : [{ ...oldPlayer, previousPlayers: undefined, isStarter: true }];
+                nextLineupCopy[idx] = { ...newPlayer, previousPlayers: prevPlayers, isStarter: false };
+                didAttachPrevious = true;
+              }
               addedSubRecords.push(
                 createSubstitutionRecord(state, {
                   subType: 'pinch_hit',
                   team: action.team === 'home' ? 'home' : 'away',
                   teamName: newConfig.name || prevTeam.name || (action.team === 'home' ? '主隊' : '客隊'),
+                  playerId: newPlayer.id,
                   outgoingName: oldPlayer.name || '---',
                   outgoingNumber: oldPlayer.number || '--',
                   incomingName: newPlayer.name || '---',
                   incomingNumber: newPlayer.number || '--',
                   orderIndex: idx + 1,
                   previousPosition: oldPlayer.position || undefined,
-                  position: newPlayer.position || ((action.team === 'home' ? state.isTop : !state.isTop) ? (oldPlayer.position || undefined) : 'PH')
+                  position: incomingPos
                 })
               );
               return;
@@ -2998,6 +3213,7 @@ function baseReducer(state: GameState, action: ActionType): GameState {
                     subType: 'position_change',
                     team: action.team === 'home' ? 'home' : 'away',
                     teamName: newConfig.name || prevTeam.name || (action.team === 'home' ? '主隊' : '客隊'),
+                    playerId: newPlayer.id,
                     outgoingName: newPlayer.name || samePlayerPrev.name || '---',
                     outgoingNumber: newPlayer.number || samePlayerPrev.number || '--',
                     incomingName: newPlayer.name || samePlayerPrev.name || '---',
@@ -3010,24 +3226,56 @@ function baseReducer(state: GameState, action: ActionType): GameState {
               }
             }
           });
+          if (didAttachPrevious) {
+            newConfig.lineup = nextLineupCopy;
+          }
         }
       }
 
       const isPitcherChanged = Boolean(
         newConfig.pitcher &&
         prevTeam.pitcher &&
+        prevTeam.pitcher.name &&
+        newConfig.pitcher.name &&
         (
           (newConfig.pitcher.id && prevTeam.pitcher.id && newConfig.pitcher.id !== prevTeam.pitcher.id) ||
-          (newConfig.pitcher.name && prevTeam.pitcher.name && newConfig.pitcher.name !== prevTeam.pitcher.name)
+          (newConfig.pitcher.name !== prevTeam.pitcher.name && (newConfig.pitcher.number || '') !== (prevTeam.pitcher.number || ''))
         )
       );
       const isPitchingNow = action.team === 'home' ? state.isTop : !state.isTop;
+      const opponentTeamKey = action.team === 'home' ? 'awayTeam' : 'homeTeam';
+      const isMidAtBat = state.balls > 0 || state.strikes > 0;
+      const nextPitcherHistory = isPitcherChanged
+        ? [...(prevTeam.pitcherHistory || []), {
+            ...prevTeam.pitcher,
+            isStarter: !(prevTeam.pitcherHistory && prevTeam.pitcherHistory.length > 0),
+            battersFaced: computeOutgoingPitcherBf(prevTeam, state[opponentTeamKey], isPitchingNow, isMidAtBat)
+          }]
+        : prevTeam.pitcherHistory;
+      if (isPitcherChanged && newConfig.pitcher) {
+        newConfig.pitcher = createFreshPitcher(newConfig.pitcher);
+      }
+
+      // Preserve live game RHE / inningScores / pitcherHistory / currentBatterIndex so stale roster drafts never resurrect old game stats
+      const {
+        score: _ignoredScore,
+        hits: _ignoredHits,
+        errors: _ignoredErrors,
+        inningScores: _ignoredInningScores,
+        pitcherHistory: _ignoredPitcherHistory,
+        currentBatterIndex: _ignoredBatterIdx,
+        ...safeConfig
+      } = newConfig;
 
       return { 
         ...state, 
         ...(isPitcherChanged && isPitchingNow ? { pitcherVirtualOuts: state.outs } : {}),
-        playByPlay: addedSubRecords.length > 0 ? [...(state.playByPlay || []), ...addedSubRecords] : state.playByPlay,
-        [teamKey]: deduplicateTeamPlayers({ ...prevTeam, ...newConfig }),
+        playByPlay: addedSubRecords.length > 0 ? appendSubstitutionRecords(state.playByPlay, addedSubRecords, state.inning, state.isTop) : state.playByPlay,
+        [teamKey]: deduplicateTeamPlayers({
+          ...prevTeam,
+          ...safeConfig,
+          pitcherHistory: nextPitcherHistory
+        }),
         meta: { ...state.meta, settingsVersion: (state.meta.settingsVersion || 0) + 1 }
       };
     }
@@ -3127,21 +3375,26 @@ function baseReducer(state: GameState, action: ActionType): GameState {
           const prevPos = (prevPlayer.position || '').trim();
           const nextPos = String(val || '').trim();
           if (prevPos !== nextPos) {
-            nextPlayByPlay = [
-              ...(state.playByPlay || []),
-              createSubstitutionRecord(state, {
-                subType: 'position_change',
-                team: action.team === 'home' ? 'home' : 'away',
-                teamName: state[tKey].name || (action.team === 'home' ? '主隊' : '客隊'),
-                outgoingName: prevPlayer.name || '---',
-                outgoingNumber: prevPlayer.number || '--',
-                incomingName: prevPlayer.name || '---',
-                incomingNumber: prevPlayer.number || '--',
-                orderIndex: action.index + 1,
-                previousPosition: prevPos || undefined,
-                position: nextPos || undefined
-              })
-            ];
+            nextPlayByPlay = appendSubstitutionRecords(
+              state.playByPlay,
+              [
+                createSubstitutionRecord(state, {
+                  subType: 'position_change',
+                  team: action.team === 'home' ? 'home' : 'away',
+                  teamName: state[tKey].name || (action.team === 'home' ? '主隊' : '客隊'),
+                  playerId: prevPlayer.id,
+                  outgoingName: prevPlayer.name || '---',
+                  outgoingNumber: prevPlayer.number || '--',
+                  incomingName: prevPlayer.name || '---',
+                  incomingNumber: prevPlayer.number || '--',
+                  orderIndex: action.index + 1,
+                  previousPosition: prevPos || undefined,
+                  position: nextPos || undefined
+                })
+              ],
+              state.inning,
+              state.isTop
+            );
           }
         }
       }
@@ -3415,6 +3668,7 @@ function baseReducer(state: GameState, action: ActionType): GameState {
               subType: 'position_change',
               team: action.team === 'home' ? 'home' : 'away',
               teamName: teamLabel,
+              playerId: p1.id,
               outgoingName: p1.name || '---',
               outgoingNumber: p1.number || '--',
               incomingName: p1.name || '---',
@@ -3431,6 +3685,7 @@ function baseReducer(state: GameState, action: ActionType): GameState {
               subType: 'position_change',
               team: action.team === 'home' ? 'home' : 'away',
               teamName: teamLabel,
+              playerId: p2.id,
               outgoingName: p2.name || '---',
               outgoingNumber: p2.number || '--',
               incomingName: p2.name || '---',
@@ -3445,7 +3700,7 @@ function baseReducer(state: GameState, action: ActionType): GameState {
 
       return {
         ...state,
-        playByPlay: posRecords.length > 0 ? [...(state.playByPlay || []), ...posRecords] : state.playByPlay,
+        playByPlay: posRecords.length > 0 ? appendSubstitutionRecords(state.playByPlay, posRecords, state.inning, state.isTop) : state.playByPlay,
         [tKey]: { ...state[tKey], lineup: newLineup, bench: newBench }
       };
     }
@@ -3456,14 +3711,16 @@ function baseReducer(state: GameState, action: ActionType): GameState {
       while (newInningScores.length <= action.inningIndex) {
         newInningScores.push(null);
       }
-      newInningScores[action.inningIndex] = action.score;
-      const totalScore = newInningScores.reduce<number>((sum, val) => sum + (val || 0), 0);
+      const safeScore = typeof action.score === 'number' ? clampNonNegativeInt(action.score, 0) : action.score;
+      newInningScores[action.inningIndex] = safeScore;
+      const cleanedScores = sanitizeInningScores(newInningScores);
+      const totalScore = cleanedScores.reduce<number>((sum, val) => sum + (val || 0), 0);
       return {
         ...state,
         [tKey]: {
           ...state[tKey],
           score: totalScore,
-          inningScores: newInningScores
+          inningScores: cleanedScores
         }
       };
     }
@@ -3602,6 +3859,8 @@ function baseReducer(state: GameState, action: ActionType): GameState {
         return deduplicateGameStatePlayers({
           ...INITIAL_STATE,
           ...action.state,
+          awayTeam: action.state.awayTeam ? sanitizeTeamRHE(action.state.awayTeam) : INITIAL_STATE.awayTeam,
+          homeTeam: action.state.homeTeam ? sanitizeTeamRHE(action.state.homeTeam) : INITIAL_STATE.homeTeam,
           playByPlay: action.state.playByPlay ?? state.playByPlay ?? [],
           currentPaEvents: action.state.currentPaEvents ?? state.currentPaEvents ?? [],
           pitcher: action.state.pitcher ?? INITIAL_STATE.pitcher,

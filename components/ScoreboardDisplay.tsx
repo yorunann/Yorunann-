@@ -1,7 +1,7 @@
 import React, { useRef, useEffect, useState, forwardRef } from 'react';
 import { motion, AnimatePresence, type Variants } from 'motion/react';
 import { GameState, ActionType, Team, Player } from '../types';
-import { getPitcherCount } from '../reducer';
+import { getPitcherCount, countTeamCompletedAtBats } from '../reducer';
 import { Diamond } from './Diamond';
 import { Timer, Plus, Minus, GripVertical, ArrowDown, ArrowUp, RotateCcw, Eye, EyeOff } from 'lucide-react';
 import { AutoScalingText } from './AutoScalingText';
@@ -1584,7 +1584,7 @@ export const ScoreboardDisplay = forwardRef<HTMLDivElement, ScoreboardDisplayPro
                                         <span className="text-sm sm:text-base text-yellow-400 font-bold">
                                             {(() => {
                                                 const prevBf = (state.awayTeam.pitcherHistory || []).reduce((acc, p) => acc + (p.battersFaced || 0), 0);
-                                                const totalOppAtBats = state.homeTeam.lineup.reduce((acc, p) => acc + (p.atBats?.length || 0), 0);
+                                                const totalOppAtBats = countTeamCompletedAtBats(state.homeTeam);
                                                 const isPitchingNow = !state.isTop;
                                                 const calculated = Math.max(0, totalOppAtBats - prevBf) + (isPitchingNow ? 1 : 0);
                                                 return (typeof awayPitcher.battersFaced === 'number' && awayPitcher.battersFaced > 0)
@@ -1685,7 +1685,7 @@ export const ScoreboardDisplay = forwardRef<HTMLDivElement, ScoreboardDisplayPro
                                         <span className="text-sm sm:text-base text-yellow-400 font-bold">
                                             {(() => {
                                                 const prevBf = (state.homeTeam.pitcherHistory || []).reduce((acc, p) => acc + (p.battersFaced || 0), 0);
-                                                const totalOppAtBats = state.awayTeam.lineup.reduce((acc, p) => acc + (p.atBats?.length || 0), 0);
+                                                const totalOppAtBats = countTeamCompletedAtBats(state.awayTeam);
                                                 const isPitchingNow = state.isTop;
                                                 const calculated = Math.max(0, totalOppAtBats - prevBf) + (isPitchingNow ? 1 : 0);
                                                 return (typeof homePitcher.battersFaced === 'number' && homePitcher.battersFaced > 0)

@@ -231,10 +231,12 @@ export const sanitizeGameState = (loadedState: any, fallbackState: GameState = I
     return {
       name: teamData.name || defaultTeam.name,
       fullName: teamData.fullName || defaultTeam.fullName,
-      score: typeof teamData.score === 'number' ? teamData.score : defaultTeam.score,
-      hits: typeof teamData.hits === 'number' ? teamData.hits : defaultTeam.hits,
-      errors: typeof teamData.errors === 'number' ? teamData.errors : defaultTeam.errors,
-      inningScores: Array.isArray(teamData.inningScores) ? teamData.inningScores : defaultTeam.inningScores,
+      score: typeof teamData.score === 'number' && Number.isFinite(teamData.score) ? Math.max(0, Math.floor(teamData.score)) : defaultTeam.score,
+      hits: typeof teamData.hits === 'number' && Number.isFinite(teamData.hits) ? Math.max(0, Math.floor(teamData.hits)) : defaultTeam.hits,
+      errors: typeof teamData.errors === 'number' && Number.isFinite(teamData.errors) ? Math.max(0, Math.floor(teamData.errors)) : defaultTeam.errors,
+      inningScores: Array.isArray(teamData.inningScores)
+        ? teamData.inningScores.map((v: any) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : null))
+        : defaultTeam.inningScores,
       color: teamData.color || defaultTeam.color,
       baseColor: teamData.baseColor || defaultTeam.baseColor,
       lineup: Array.isArray(teamData.lineup) && teamData.lineup.length > 0 ? teamData.lineup : defaultTeam.lineup,
